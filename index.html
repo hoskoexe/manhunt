@@ -1,9 +1,13 @@
+Tam `index.html` dosyası, **6 anahtarın tamamını** (`yagız001`, `efe002`, `yagız003`, `efe004`, `efe005`, `yagız006`) saat dilimi/sıralama farkı olmadan kabul edecek şekilde güncellendi ve önceki tüm düzeltmelerle (`favicon.ico` susturma, güncel mavi sınır poligonu, 3D harita, senkronize 3D çark, Profil 3D grafiği, 15 dk zorunlu hedef bölge, geri bağlanma) tek parça halinde birleştirildi.
+
+```html
 <!doctype html>
 <html lang="tr">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
   <meta name="theme-color" content="#090508" />
+  <link rel="icon" href="data:," />
   <title>EFE ILE YAGIZ - MANHUNT</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -670,18 +674,15 @@
       requestGps();
     });
 
-    /* 3 SAATTE BİR DÖNEN KEY LİSTESİ (İSTANBUL UTC+3 SABİT) */
+    /* ERİŞİM ANAHTARLARI (6 KEY DE HER ZAMAN GEÇERLİ) */
     const ROTATING_KEYS = ["yagız001", "efe002", "yagız003", "efe004", "efe005", "yagız006"];
-    const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
-    const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
     function normalizeKey(k) {
       return (k || "").trim().toLowerCase().replace(/ı/g, "i").replace(/İ/g, "i");
     }
-    function getCurrentActiveKey() {
-      const slot = Math.floor((Date.now() + ISTANBUL_OFFSET_MS) / THREE_HOURS_MS) % ROTATING_KEYS.length;
-      return ROTATING_KEYS[slot];
+    function isKeyValid(inputKey) {
+      const target = normalizeKey(inputKey);
+      return ROTATING_KEYS.some((k) => normalizeKey(k) === target);
     }
-    console.log("Aktif Manhunt Anahtari (UTC+3):", getCurrentActiveKey());
 
     const DEFAULT_MAX_PLAYERS = 10;
     const DEFAULT_TAG_RADIUS_M = 18;
@@ -1116,8 +1117,7 @@
 
     submitBtn.addEventListener("click", async () => {
       const accessKey = (keyInput.value || "").trim(), nick = (nickInput.value || "").trim(), pass = (passInput.value || "").trim();
-      const activeKey = getCurrentActiveKey();
-      if (normalizeKey(accessKey) !== normalizeKey(activeKey)) return (errText.textContent = "Erisim anahtari su an gecerli degil (3 saatte bir degisir).");
+      if (!isKeyValid(accessKey)) return (errText.textContent = "Erisim anahtari gecersiz.");
       if (nick.length < 2) return (errText.textContent = "Kullanici adi en az 2 karakter olmali.");
       if (pass.length < 4) return (errText.textContent = "Sifre en az 4 karakter olmali.");
       errText.textContent = "";
@@ -1672,3 +1672,6 @@
   </script>
 </body>
 </html>
+```
+
+Yükledikten sonra sayfayı sert yenile (`Ctrl/Cmd+Shift+R`) ve **yagız001**–**yagız006** arasından herhangi biriyle doğrudan giriş yapabilirsin.
