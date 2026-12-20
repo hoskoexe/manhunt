@@ -12,7 +12,7 @@
       --bg: #070b14;
       --surface: rgba(11, 18, 32, 0.95);
       --border: rgba(148, 163, 184, 0.35);
-      --border-strong: rgba(255, 255, 255, 0.3);
+      --border-strong: rgba(255, 255, 255, 0.32);
       --text: #f8fafc;
       --muted: #94a3b8;
       --zone-blue: #38bdf8;
@@ -32,7 +32,12 @@
 
     #map {
       position: fixed; inset: 0; width: 100vw; height: 100vh;
-      background: #050811; z-index: 1;
+      background: #0b1220; z-index: 1;
+    }
+
+    /* Anahtarsız OpenStreetMap için karanlık / yüksek kontrastlı filtre */
+    .leaflet-tile-pane {
+      filter: invert(1) hue-rotate(180deg) brightness(0.86) contrast(1.12);
     }
 
     .pulse-wrap {
@@ -199,15 +204,18 @@
     }
     #wheelResultText { font-size: 16px; font-weight: 800; color: #facc15; }
 
+    /* Arkadaki harita ve HUD net görünsün diye yarı saydam bulanık giriş perdesi */
     #joinOverlay {
       position: fixed; inset: 0; z-index: 3000; display: flex;
       align-items: center; justify-content: center; padding: 16px;
-      background: rgba(7, 11, 20, 0.97);
+      background: rgba(7, 11, 20, 0.65);
+      backdrop-filter: blur(4px);
     }
     .join-card {
       width: 100%; max-width: 360px; padding: 20px; border-radius: 16px;
-      background: #0f172a; border: 1.5px solid var(--border-strong);
+      background: rgba(15, 23, 42, 0.96); border: 1.5px solid var(--border-strong);
       display: flex; flex-direction: column; gap: 12px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
     }
     .join-card h1 { margin: 0; font-size: 20px; color: var(--zone-blue); }
     .join-card input {
@@ -353,8 +361,11 @@
     const zoneCircles = {};
 
     const map = L.map("map", { zoomControl: false, attributionControl: false }).setView([41.0590, 28.9035], 15);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-      maxZoom: 20, subdomains: "abcd"
+
+    // Anahtarsız OpenStreetMap karoları (Carto API key hatasını çözer)
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 20,
+      subdomains: "abc"
     }).addTo(map);
 
     const playZonePolygon = L.polygon(DEFAULT_PLAY_ZONE, {
@@ -491,7 +502,6 @@
       myLatLng = { lat, lng };
       lastPosTs = now;
 
-      // Sınır dışı kontrolü (aktif turda)
       const status = getEffectiveStatus(now);
       const me = playersData[currentUserKey];
       if (status === "playing" && me && !me.tagged && roomMeta.roundStartAt) {
