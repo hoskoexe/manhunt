@@ -44,18 +44,18 @@
     #mapStage {
       position: fixed; inset: 0; z-index: 1; overflow: hidden;
       background: #0a0509;
-      perspective: 1200px;
+      perspective: 1400px;
     }
     #map {
       width: 100%; height: 100%; margin: 0; padding: 0;
       background: #0a0509;
       transform: translateZ(0);
-      transform-origin: 50% 64%;
+      transform-origin: 50% 50%;
       transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
       will-change: transform;
     }
     body.map-3d #map {
-      transform: rotateX(46deg) scale(1.26) translateY(-5%) translateZ(0);
+      transform: rotateX(34deg) scale(1.16) translateZ(0);
     }
     #map .leaflet-tile-pane {
       filter: invert(0.95) hue-rotate(182deg) brightness(0.92) contrast(1.22) saturate(1.22);
@@ -74,7 +74,7 @@
       transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
     }
     body.map-3d .pulse-wrap {
-      transform: rotateX(-46deg) translateY(-10px) translateZ(0);
+      transform: rotateX(-34deg) translateY(-6px) translateZ(0);
     }
     .pulse-ring {
       position: absolute; width: 18px; height: 18px; border-radius: 50%;
@@ -770,14 +770,20 @@
       const on = document.body.classList.toggle("map-3d");
       toggle3DBtn.classList.toggle("active", on);
       toggle3DBtn.textContent = on ? "3D Acik" : "3D";
-      setTimeout(() => map.invalidateSize(), 260);
+      setTimeout(() => {
+        map.invalidateSize();
+        if (currentRoom && roomState.players) renderMapLayers(roomState.players, roomState.players?.[currentUserKey]?.role);
+      }, 260);
     });
 
     let isZooming = false, pendingRenderAfterZoom = false;
     map.on("zoomstart", () => { isZooming = true; });
-    map.on("zoomend", () => {
+    map.on("moveend zoomend", () => {
       isZooming = false;
-      if (pendingRenderAfterZoom) { pendingRenderAfterZoom = false; renderMapLayers(roomState.players || {}, roomState.players?.[currentUserKey]?.role); }
+      if (currentRoom && roomState.players) {
+        pendingRenderAfterZoom = false;
+        renderMapLayers(roomState.players, roomState.players?.[currentUserKey]?.role);
+      }
     });
 
     /* MOUSE REVEAL */
@@ -924,15 +930,18 @@
 
     async function applyPos(pos) {
       const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+      const acc = Number.isFinite(accuracy) ? accuracy : 999;
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return;
+      if (acc > 150 && myLatLng) return;
+
       const prev = myLatLng;
       myLatLng = [lat, lng];
-      bestAccuracy = Math.min(bestAccuracy, accuracy || 40);
+      bestAccuracy = Math.min(bestAccuracy, acc);
       if (!centeredOnce) { map.setView(myLatLng, 16); centeredOnce = true; }
-      setGpsState("ok", `GPS (+-${Math.round(accuracy || 0)}m)`);
+      setGpsState("ok", `GPS (+-${Math.round(acc)}m)`);
 
       if (currentRoom && currentUserKey) {
-        const patch = { lat, lng, accuracy: accuracy || 40, online: true, updatedAt: Date.now() };
+        const patch = { lat, lng, accuracy: acc, online: true, updatedAt: Date.now() };
         if (prev && (prev[0] !== lat || prev[1] !== lng)) {
           patch.ghostLat = prev[0]; patch.ghostLng = prev[1];
         }
@@ -1341,6 +1350,17 @@
       });
     }
 
+    function syncZoneCircle(id, lat, lng, radiusM) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      if (!zoneCircles[id]) {
+        zoneCircles[id] = L.circle([lat, lng], {
+          radius: radiusM, color: "#ff1e42", weight: 2.5, dashArray: "8,6", fillColor: "#ff1e42", fillOpacity: 0.14
+        }).addTo(map);
+      } else {
+        zoneCircles[id].setLatLng([lat, lng]).setRadius(radiusM);
+      }
+    }
+
     /* 3D SENKRONİZE 60 FPS ÇARK */
     function draw3DWheel(angle, roleText) {
       const canvas = document.getElementById("wheel3DCanvas");
@@ -1353,32 +1373,25 @@
       ctx.clearRect(0, 0, size, size);
 
       const cx = size / 2, cy = size / 2, r = 92;
-      // 3D alt golge silindiri
       ctx.beginPath(); ctx.ellipse(cx, cy + 16, r, r * 0.88, 0, 0, Math.PI * 2);
       ctx.fillStyle = "#3a0715"; ctx.fill();
 
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(1, 0.88);
-      ctx.rotate(angle);
-      // Manhunt dilimi
+      ctx.translate(cx, cy); ctx.scale(1, 0.88); ctx.rotate(angle);
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, 0, Math.PI * 0.8); ctx.closePath();
       ctx.fillStyle = "#ff1e42"; ctx.fill();
-      // Sivil dilimi
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, Math.PI * 0.8, Math.PI * 2); ctx.closePath();
       ctx.fillStyle = "#22c55e"; ctx.fill();
       ctx.lineWidth = 6; ctx.strokeStyle = "#fff5f7";
       ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
 
-      // Merkez kapak
       ctx.beginPath(); ctx.arc(cx, cy, 42, 0, Math.PI * 2);
       ctx.fillStyle = "#090508"; ctx.fill();
       ctx.lineWidth = 3; ctx.strokeStyle = "#ff1e42"; ctx.stroke();
       ctx.fillStyle = "#fff5f7"; ctx.font = "800 13px Outfit, sans-serif"; ctx.textAlign = "center";
       ctx.fillText(roleText, cx, cy + 5);
 
-      // Ust ok
       ctx.beginPath(); ctx.moveTo(cx - 10, 6); ctx.lineTo(cx + 10, 6); ctx.lineTo(cx, 26); ctx.closePath();
       ctx.fillStyle = "#fff5f7"; ctx.fill();
     }
@@ -1433,7 +1446,6 @@
       if (isZooming) { pendingRenderAfterZoom = true; return; }
       const zoneR = roomState.meta?.zoneRadiusM || DEFAULT_ZONE_RADIUS_M;
 
-      // 15 dakikalik zorunlu hedef bolge cemberi
       const fz = roomState.meta?.finalZone;
       if (fz && typeof fz.lat === "number" && typeof fz.lng === "number") {
         if (!finalZoneCircle) {
@@ -1463,9 +1475,7 @@
         const mode = getVisibilityMode(id, p, myRole);
         const color = p.role === "manhunt" ? "#ff1e42" : "#22c55e";
         if (mode === "zone") {
-          if (!zoneCircles[id]) {
-            zoneCircles[id] = L.circle([p.lat, p.lng], { radius: zoneR, color: "#ff1e42", weight: 2, dashArray: "8,6", fillColor: "#ff1e42", fillOpacity: 0.14 }).addTo(map);
-          } else zoneCircles[id].setLatLng([p.lat, p.lng]).setRadius(zoneR);
+          syncZoneCircle(id, p.lat, p.lng, zoneR);
           return;
         }
         if (mode !== "exact") return;
@@ -1567,8 +1577,8 @@
       const fzTxt = fz?.deadline > now ? fmtMMSS(fz.deadline - now) : "Sure doldu";
       document.getElementById("hudTimerLine").textContent = `Avans: ${headTxt} | Hedef: ${fzTxt}`;
 
-      if (!headAnnounced && headUntil > 0 && now >= headUntil) {
-        headAnnounced = true;
+      if (!headStartAnnounced && headUntil > 0 && now >= headUntil) {
+        headStartAnnounced = true;
         feedbackPulse(920, 200, [100, 60, 100]);
         showBanner("Avans bitti! Av basladi");
       }
@@ -1596,13 +1606,11 @@
         myTagged = Boolean(players[currentUserKey]?.tagged);
         const myRole = players[currentUserKey]?.role;
 
-        // Hizli mesaj bildirimi
         const qm = roomState.meta?.quickMsg;
         if (qm && qm.id && qm.id !== lastQuickMsgId) {
           lastQuickMsgId = qm.id;
           showBanner(`${qm.sender}: ${qm.text}`);
         }
-        // Radar ping bildirimi
         const rp = roomState.meta?.radarPingId;
         if (rp && rp !== lastRadarPingId) {
           lastRadarPingId = rp;
