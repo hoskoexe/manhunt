@@ -285,7 +285,7 @@
     <div class="overlay-modal" id="roomsModal">
       <div class="card">
         <h1>ODA <span>KODU GİR</span></h1>
-        <div class="sub" id="roomsModalStatus">Aktif oda listesi gizli; giriş için 6 haneli kod zorunlu.</div>
+        <div class="sub">Aktif oda listesi gizli; giriş için 6 haneli kod zorunlu.</div>
         <label>6 HANELİ ODA KODU</label>
         <div class="field"><input id="modalCodeInput" type="text" placeholder="Örn: DTWVZC" maxlength="6" style="text-transform:uppercase;" /></div>
         <button class="primary-btn" id="modalJoinBtn" type="button">Kodla Katıl</button>
@@ -383,9 +383,7 @@
       return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
     }
     document.getElementById("createCodeInput").value = randomCode();
-    document.getElementById("genCodeBtn").addEventListener("click", () => {
-      document.getElementById("createCodeInput").value = randomCode();
-    });
+    document.getElementById("genCodeBtn").addEventListener("click", () => { document.getElementById("createCodeInput").value = randomCode(); });
 
     function showBanner(msg) {
       banner.textContent = msg; banner.style.display = "block";
@@ -704,6 +702,12 @@
       Object.values(lines).forEach((l) => map.removeLayer(l)); lines = {};
     }
 
+    function canSeePlayerLocation(targetId, targetPlayer, myRole) {
+      if (isAdmin || targetId === currentUserKey) return true;
+      if (myRole === "sivil" && targetPlayer?.role === "manhunt") return false;
+      return true;
+    }
+
     async function checkProximityTag(players) {
       if (!currentRoom || !currentUserKey || roomState.meta?.status !== "playing") return;
       const me = players[currentUserKey];
@@ -727,25 +731,29 @@
       rolePill.textContent = myRole === "manhunt" ? "ROL: MANHUNT" : (myRole === "sivil" ? "ROL: SİVİL" : "ROL: -");
 
       const listEl = document.getElementById("playerList");
-      const signature = JSON.stringify({ isAdmin, list: entries.map(([id, p]) => [id, p.nick, p.role, p.tagged, p.lat, p.lng, myLatLng]) });
+      const signature = JSON.stringify({ isAdmin, myRole, list: entries.map(([id, p]) => [id, p.nick, p.role, p.tagged, p.lat, p.lng, myLatLng]) });
       if (listEl.dataset.sig !== signature) {
         listEl.dataset.sig = signature;
         listEl.innerHTML = entries.length ? "" : `<div style="color:var(--muted);font-size:12px;">Sahada oyuncu yok</div>`;
         entries.forEach(([id, p]) => {
-          const d = (!p.tagged && typeof p.lat === "number" && myLatLng) ? distMeters(myLatLng, [p.lat, p.lng]) : null;
+          const visibleLoc = canSeePlayerLocation(id, p, myRole);
+          const d = (visibleLoc && !p.tagged && typeof p.lat === "number" && myLatLng) ? distMeters(myLatLng, [p.lat, p.lng]) : null;
           const row = document.createElement("div");
           row.className = "player-row" + (p.tagged ? " tagged" : "");
           const actionHtml = isAdmin
             ? `<button class="tag-btn ${p.tagged ? "undo" : ""}" data-t="${id}">${p.tagged ? "Geri" : "Ebele"}</button>`
             : `<span style="color:var(--muted);font-size:11px;">${p.tagged ? "Ebelendi" : "Aktif"}</span>`;
+          const locText = p.tagged ? "GPS gizli" : (!visibleLoc ? "Konum gizli" : (d !== null ? d + "m" : "GPS yok"));
+          const roleLabel = (!isAdmin && myRole === "sivil" && p.role === "manhunt") ? "AVCI" : (p.role === "manhunt" ? "AVCI" : "SİVİL");
+          const focusBtn = visibleLoc ? `<button class="mini-btn" data-f="${id}">📍</button>` : "";
           row.innerHTML = `
-            <div><strong>${p.nick || id}</strong> [${p.role === "manhunt" ? "AVCI" : "SİVİL"}] ${p.tagged ? "• EBELEDİ" : ""}<br/><span style="color:var(--muted);">${d !== null ? d + "m" : (p.tagged ? "GPS gizli" : "GPS yok")}</span></div>
-            <div style="display:flex;gap:4px;align-items:center;"><button class="mini-btn" data-f="${id}">📍</button>${actionHtml}</div>`;
+            <div><strong>${p.nick || id}</strong> [${roleLabel}] ${p.tagged ? "• EBELEDİ" : ""}<br/><span style="color:var(--muted);">${locText}</span></div>
+            <div style="display:flex;gap:4px;align-items:center;">${focusBtn}${actionHtml}</div>`;
           listEl.appendChild(row);
         });
         listEl.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => {
-          const p = players[b.dataset.f];
-          if (p && typeof p.lat === "number" && !p.tagged) map.setView([p.lat, p.lng], 17);
+          const id = b.dataset.f, p = players[id];
+          if (p && canSeePlayerLocation(id, p, myRole) && typeof p.lat === "number" && !p.tagged) map.setView([p.lat, p.lng], 17);
         }));
         listEl.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", async () => {
           if (!isAdmin || !currentRoom) return;
@@ -793,6 +801,7 @@
           document.getElementById("lobbyErr").textContent = "Sunucudan çıkarıldın."; return;
         }
         myTagged = Boolean(players[currentUserKey]?.tagged);
+        const myRole = players[currentUserKey]?.role;
 
         if (status === "lobby") {
           document.body.classList.remove("in-game"); document.getElementById("endModal").style.display = "none"; document.getElementById("wheelModal").style.display = "none";
@@ -809,7 +818,7 @@
         roomLobbyScreen.classList.add("hidden"); document.body.classList.add("in-game");
         setTimeout(() => map.invalidateSize(), 60);
 
-        if (status === "spinning") playWheel(roomState.meta?.spinId, players[currentUserKey]?.role);
+        if (status === "spinning") playWheel(roomState.meta?.spinId, myRole);
         else document.getElementById("wheelModal").style.display = "none";
 
         const endModal = document.getElementById("endModal");
@@ -829,13 +838,15 @@
 
         Object.keys(markers).forEach((id) => {
           const p = players[id];
-          if (!p || p.tagged || typeof p.lat !== "number" || typeof p.lng !== "number") {
+          const visibleLoc = canSeePlayerLocation(id, p, myRole);
+          if (!p || !visibleLoc || p.tagged || typeof p.lat !== "number" || typeof p.lng !== "number") {
             if (markers[id]) { map.removeLayer(markers[id]); delete markers[id]; }
             if (circles[id]) { map.removeLayer(circles[id]); delete circles[id]; }
             if (lines[id]) { map.removeLayer(lines[id]); delete lines[id]; }
           }
         });
         Object.entries(players).forEach(([id, p]) => {
+          if (!canSeePlayerLocation(id, p, myRole)) return;
           if (p.tagged || typeof p.lat !== "number" || typeof p.lng !== "number") return;
           const color = p.role === "manhunt" ? "#e11d48" : "#0284c7";
           if (!markers[id]) {
