@@ -564,7 +564,7 @@
 
           <div class="summary-box" id="lobbyRulesBox">
             <div class="summary-title">SAHA KURALLARI</div>
-            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Genisletilmis)</strong></div>
+            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Guncel Sinir)</strong></div>
             <div class="summary-row"><span>Hedef Bolge</span><strong>15 dk Zorunlu</strong></div>
             <div class="summary-row"><span>Kapasite</span><strong id="sumCap">10 Oyuncu</strong></div>
             <div class="summary-row"><span>Rol Dagilimi</span><strong id="sumRoles">4 Manhunt / 6 Sivil</strong></div>
@@ -611,7 +611,7 @@
           </div>
           <div class="summary-box">
             <div class="summary-title">TUR OZETI</div>
-            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (3 Semt)</strong></div>
+            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Guncel Sinir)</strong></div>
             <div class="summary-row"><span>Hedef Bolge</span><strong>15 dk icinde varis</strong></div>
             <div class="summary-row"><span>Avans</span><strong id="roomHeadText">02:00</strong></div>
             <div class="summary-row"><span>Ebeleme</span><strong id="roomTagText">18 m</strong></div>
@@ -670,13 +670,18 @@
       requestGps();
     });
 
-    /* 3 SAATTE BİR DÖNEN KEY LİSTESİ */
+    /* 3 SAATTE BİR DÖNEN KEY LİSTESİ (İSTANBUL UTC+3 SABİT) */
     const ROTATING_KEYS = ["yagız001", "efe002", "yagız003", "efe004", "efe005", "yagız006"];
     const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
+    const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
+    function normalizeKey(k) {
+      return (k || "").trim().toLowerCase().replace(/ı/g, "i").replace(/İ/g, "i");
+    }
     function getCurrentActiveKey() {
-      const slot = Math.floor(Date.now() / THREE_HOURS_MS) % ROTATING_KEYS.length;
+      const slot = Math.floor((Date.now() + ISTANBUL_OFFSET_MS) / THREE_HOURS_MS) % ROTATING_KEYS.length;
       return ROTATING_KEYS[slot];
     }
+    console.log("Aktif Manhunt Anahtari (UTC+3):", getCurrentActiveKey());
 
     const DEFAULT_MAX_PLAYERS = 10;
     const DEFAULT_TAG_RADIUS_M = 18;
@@ -685,15 +690,17 @@
     const FINAL_ZONE_DURATION_MS = 15 * 60 * 1000;
     const FALLBACK_COORDS = [41.0615, 28.902];
 
+    /* MAVİ ÇİZGİYE GÖRE GÜNCELLENMİŞ SINIR POLİGONU */
     const PLAY_ZONE_POLYGON = [
-      [41.0530, 28.8805],
-      [41.0655, 28.8835],
-      [41.0745, 28.8915],
-      [41.0770, 28.9085],
-      [41.0715, 28.9220],
-      [41.0565, 28.9225],
-      [41.0485, 28.9105],
-      [41.0482, 28.8895]
+      [41.0558, 28.8878], // Batı - Otogar Bağlantı Yolu / Hal civarı
+      [41.0648, 28.8872], // Kuzeybatı - Yıldırım girişi
+      [41.0666, 28.8942], // Kuzey - Şehit Kamil Balkan / Millet Cd.
+      [41.0686, 28.9022], // Kuzeydoğu - Eski Edirne Asfaltı / Cengiz Topel
+      [41.0628, 28.9082], // Doğu üst - Bayrampaşa Millet Bahçesi kuzeyi
+      [41.0616, 28.9158], // Doğu - Rami Kışla Cd. hattı
+      [41.0546, 28.9122], // Güneydoğu - Muratpaşa / Tuna Cd. dönüşü
+      [41.0512, 28.9062], // Güney - Forum İstanbul / Kocatepe altı
+      [41.0522, 28.8962]  // Güneybatı - Bağlantı yolu altı
     ];
 
     function isInsidePlayZone(lat, lng) {
@@ -1110,7 +1117,7 @@
     submitBtn.addEventListener("click", async () => {
       const accessKey = (keyInput.value || "").trim(), nick = (nickInput.value || "").trim(), pass = (passInput.value || "").trim();
       const activeKey = getCurrentActiveKey();
-      if (accessKey !== activeKey) return (errText.textContent = "Erisim anahtari su an gecerli degil (3 saatte bir degisir).");
+      if (normalizeKey(accessKey) !== normalizeKey(activeKey)) return (errText.textContent = "Erisim anahtari su an gecerli degil (3 saatte bir degisir).");
       if (nick.length < 2) return (errText.textContent = "Kullanici adi en az 2 karakter olmali.");
       if (pass.length < 4) return (errText.textContent = "Sifre en az 4 karakter olmali.");
       errText.textContent = "";
