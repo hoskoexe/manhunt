@@ -1006,13 +1006,105 @@
       document.getElementById("lobbyGpsText").textContent = text;
     }
 
-    function requestGps() {
-      if (!navigator.geolocation) return setGpsState("ok", "GPS yedek mod");
-      if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
-      setGpsState("", "GPS araniyor...");
-      navigator.geolocation.getCurrentPosition(applyPos, () => {}, { enableHighAccuracy: false, timeout: 8000, maximumAge: 15000 });
-      watchId = navigator.geolocation.watchPosition(applyPos, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
+    let lastGpsPushAt = 0;
+
+function setLivePosUi(ok, text) {
+  const gDot = document.getElementById("gpsDot");
+  const gTxt = document.getElementById("gpsStatus");
+  const lDot = document.getElementById("lobbyGpsDot");
+  const lTxt = document.getElementById("lobbyGpsText");
+  if (gDot) gDot.className = "dot " + (ok ? "ok" : "err");
+  if (gTxt) gTxt.textContent = text;
+  if (lDot) lDot.className = "dot " + (ok ? "ok" : "err");
+  if (lTxt) lTxt.textContent = text;
+}
+
+function pushLiveLocation(coords, acc) {
+  if (!currentRoom || !currentUserKey) return;
+  const now = Date.now();
+  const prev = roomState?.players?.[currentUserKey];
+  const patch = {
+    nick: currentNick || "Oyuncu",
+    lat: coords[0],
+    lng: coords[1],
+    accuracy: Math.round(acc || 25),
+    online: true,
+    updatedAt: now
+  };
+  if (prev && typeof prev.lat === "number" && typeof prev.lng === "number") {
+    if (map.distance([prev.lat, prev.lng], coords) > 3) {
+      patch.ghostLat = prev.lat;
+      patch.ghostLng = prev.lng;
     }
+  }
+  update(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`), patch).catch(() => {});
+  lastGpsPushAt = now;
+}
+
+function requestGps() {
+  if (!navigator.geolocation) {
+    setLivePosUi(false, "GPS desteklenmiyor");
+    return;
+  }
+  if (typeof watchId !== "undefined" && watchId !== null) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const coords = [pos.coords.latitude, pos.coords.longitude];
+      const acc = pos.coords.accuracy || 40;
+      applyPos(coords[0], coords[1], acc);
+      setLivePosUi(true, `GPS aktif (±${Math.round(acc)}m)`);
+      pushLiveLocation(coords, acc);
+      if (document.body.classList.contains("in-game")) {
+        map.setView(coords, Math.max(map.getZoom(), 16), { animate: false });
+      }
+    },
+    () => {},
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }
+  );
+
+  watchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      const coords = [pos.coords.latitude, pos.coords.longitude];
+      const acc = pos.coords.accuracy || 30;
+      if (acc > 300) return;
+
+      applyPos(coords[0], coords[1], acc);
+      setLivePosUi(true, `GPS canlı (±${Math.round(acc)}m)`);
+
+      if (Date.now() - lastGpsPushAt >= 1200) {
+        pushLiveLocation(coords, acc);
+      }
+
+      if (typeof roomState !== "undefined" && roomState && currentUserKey) {
+        const players = { ...(roomState.players || {}) };
+        players[currentUserKey] = {
+          ...(players[currentUserKey] || {}),
+          nick: currentNick || "Oyuncu",
+          lat: coords[0],
+          lng: coords[1],
+          accuracy: Math.round(acc),
+          online: true,
+          updatedAt: Date.now()
+        };
+        roomState.players = players;
+        if (typeof renderMapLayers === "function") {
+          renderMapLayers(players, players[currentUserKey]?.role);
+        }
+      }
+    },
+    (err) => {
+      const msg = err.code === 1 ? "Konum izni kapalı" : "GPS sinyali zayıf";
+      setLivePosUi(false, msg);
+      if (typeof showBanner === "function") showBanner(msg);
+    },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+  );
+}
+
 
     async function applyPos(pos) {
       const { latitude: lat, longitude: lng, accuracy } = pos.coords;
