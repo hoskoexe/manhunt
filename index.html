@@ -4,43 +4,93 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
   <meta name="theme-color" content="#0b1018" />
-  <title>MANHUNT</title>
+  <title>EFE İLE YAĞIZ • MANHUNT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
-      --bg: #0b1018; --card: rgba(15, 19, 28, 0.94); --input: rgba(10, 14, 22, 0.96);
+      --bg: #070a10; --card: rgba(13, 17, 26, 0.94); --input: rgba(8, 12, 20, 0.96);
       --border: rgba(255, 255, 255, 0.12); --text: #f8fafc; --muted: #94a3b8;
-      --rose: #e11d48; --warn: #f59e0b; --ok: #22c55e;
+      --rose: #e11d48; --warn: #f59e0b; --ok: #22c55e; --sky: #0284c7;
     }
     * { box-sizing: border-box; }
     html, body, #app, #map {
       width: 100%; height: 100%; margin: 0; padding: 0;
       background: var(--bg); color: var(--text);
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow: hidden;
+      font-family: 'Outfit', system-ui, -apple-system, sans-serif; overflow: hidden;
     }
+
+    /* HARİTA: Zoom sapması olmaması için CSS transition kaldırıldı, GPU katmanında */
     #map { position: fixed; inset: 0; z-index: 1; transform: translateZ(0); }
     .leaflet-control-attribution { display: none !important; }
-    .leaflet-interactive { transition: transform 0.18s linear; }
 
+    /* AÇILIŞ EKRANI (HARİTASIZ, 60 FPS CANVAS ARKA PLAN) */
+    #welcomeScreen {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 20% 20%, #1a0b16 0%, #070a10 55%, #05070c 100%);
+      overflow: hidden;
+    }
+    #welcomeScreen.hidden { display: none; }
+    #welcomeCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    }
+    .welcome-content {
+      position: relative; z-index: 2; text-align: center; padding: 28px 24px; max-width: 720px;
+      animation: welcomeIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    @keyframes welcomeIn {
+      from { opacity: 0; transform: translateY(22px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .welcome-title {
+      margin: 0;
+      font-family: 'Space Grotesk', 'Outfit', sans-serif;
+      font-size: clamp(28px, 5vw, 52px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.15;
+      background: linear-gradient(135deg, #ffffff 0%, #fda4af 48%, #f43f5e 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 12px 40px rgba(244, 63, 94, 0.25);
+    }
+    .welcome-sub {
+      margin: 12px 0 30px;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.28em;
+      color: #cbd5e1;
+      text-transform: lowercase;
+      opacity: 0.85;
+    }
+    .welcome-btn {
+      padding: 15px 46px;
+      border: 0;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #f43f5e, #be123c);
+      color: #fff;
+      font-family: 'Outfit', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      box-shadow: 0 14px 36px rgba(225, 29, 72, 0.45);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .welcome-btn:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 18px 44px rgba(225, 29, 72, 0.6); }
+    .welcome-btn:active { transform: scale(0.98); }
+
+    /* OYUN İÇİ HARİTA ÖRTÜSÜ (60 FPS MOUSE REVEAL - GİRİŞ/LOBİDE) */
     .map-veil {
       position: fixed; inset: 0; z-index: 2; pointer-events: none;
       background:
-        radial-gradient(circle at 50% 35%, rgba(225, 29, 72, 0.14), transparent 60%),
-        linear-gradient(180deg, rgba(8, 12, 18, 0.96), rgba(6, 9, 14, 0.98));
-      -webkit-mask-image: radial-gradient(
-        circle var(--reveal-r, 0px) at var(--mx, 50%) var(--my, 50%),
-        transparent 0%,
-        transparent 58%,
-        rgba(0, 0, 0, 0.65) 78%,
-        #000 100%
-      );
-      mask-image: radial-gradient(
-        circle var(--reveal-r, 0px) at var(--mx, 50%) var(--my, 50%),
-        transparent 0%,
-        transparent 58%,
-        rgba(0, 0, 0, 0.65) 78%,
-        #000 100%
-      );
+        radial-gradient(circle at 50% 35%, rgba(225, 29, 72, 0.12), transparent 60%),
+        linear-gradient(180deg, rgba(7, 10, 16, 0.96), rgba(5, 8, 13, 0.98));
+      -webkit-mask-image: radial-gradient(circle var(--reveal-r, 0px) at var(--mx, 50%) var(--my, 50%), transparent 0%, transparent 58%, rgba(0,0,0,0.65) 78%, #000 100%);
+      mask-image: radial-gradient(circle var(--reveal-r, 0px) at var(--mx, 50%) var(--my, 50%), transparent 0%, transparent 58%, rgba(0,0,0,0.65) 78%, #000 100%);
       will-change: -webkit-mask-image, mask-image;
     }
     body.in-game .map-veil { opacity: 0; transition: opacity 0.25s ease; }
@@ -51,13 +101,13 @@
     }
     body.in-game .hud { display: flex; }
     .pill {
-      pointer-events: auto; background: rgba(15, 19, 28, 0.92); backdrop-filter: blur(10px);
-      border: 1px solid var(--border); border-radius: 999px; padding: 9px 14px; font-size: 13px; font-weight: 600; color: var(--text);
+      pointer-events: auto; background: rgba(13, 17, 26, 0.92); backdrop-filter: blur(10px);
+      border: 1px solid var(--border); border-radius: 999px; padding: 9px 14px; font-size: 13px; font-weight: 700; color: var(--text);
     }
 
     .screen {
       position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px;
-      background: rgba(8, 12, 18, 0.18);
+      background: rgba(7, 10, 16, 0.18);
     }
     .screen.hidden { display: none; }
     .card {
@@ -112,12 +162,12 @@
 
     .side-toggle {
       position: fixed; right: 14px; top: 68px; z-index: 25; display: none;
-      background: rgba(15, 19, 28, 0.92); color: #fff; border: 1px solid var(--border);
-      border-radius: 12px; padding: 9px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+      background: rgba(13, 17, 26, 0.94); color: #fff; border: 1px solid var(--border);
+      border-radius: 12px; padding: 9px 14px; font-size: 12px; font-weight: 800; cursor: pointer;
     }
     body.in-game .side-toggle { display: block; }
     .side-panel {
-      position: fixed; right: 14px; top: 112px; bottom: 68px; width: 305px; z-index: 25;
+      position: fixed; right: 14px; top: 112px; bottom: 68px; width: 310px; z-index: 25;
       display: none; flex-direction: column; gap: 8px; overflow: auto;
       background: var(--card); backdrop-filter: blur(14px); border: 1px solid var(--border);
       border-radius: 16px; padding: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
@@ -130,12 +180,12 @@
     }
     .player-row.tagged { border-color: rgba(244, 63, 94, 0.6); background: rgba(225, 29, 72, 0.14); }
     .mini-btn { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: #e2e8f0; font-size: 11px; cursor: pointer; }
-    .tag-btn { padding: 5px 9px; border-radius: 8px; border: 0; font-size: 11px; font-weight: 700; cursor: pointer; color: #fff; background: #e11d48; }
+    .tag-btn { padding: 5px 9px; border-radius: 8px; border: 0; font-size: 11px; font-weight: 800; cursor: pointer; color: #fff; background: #e11d48; }
     .tag-btn.undo { background: rgba(148, 163, 184, 0.25); }
 
     .admin-fab {
       position: fixed; right: 16px; bottom: 16px; z-index: 30;
-      background: rgba(15, 19, 28, 0.94); color: #e2e8f0; border: 1px solid var(--border);
+      background: rgba(13, 17, 26, 0.94); color: #e2e8f0; border: 1px solid var(--border);
       border-radius: 12px; padding: 9px 14px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
     .admin-drawer {
@@ -157,12 +207,12 @@
 
     .banner {
       position: fixed; left: 50%; top: 68px; transform: translateX(-50%); z-index: 40;
-      display: none; padding: 10px 18px; border-radius: 999px; background: rgba(15, 19, 28, 0.95);
+      display: none; padding: 10px 18px; border-radius: 999px; background: rgba(13, 17, 26, 0.95);
       border: 1px solid rgba(244, 63, 94, 0.6); color: #fff; font-size: 13px; font-weight: 800;
     }
     .overlay-modal {
       position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
-      background: rgba(8, 12, 18, 0.88); backdrop-filter: blur(8px); padding: 16px;
+      background: rgba(7, 10, 16, 0.88); backdrop-filter: blur(8px); padding: 16px;
     }
     .wheel-wrap { position: relative; width: 200px; height: 200px; margin: 16px auto; }
     .wheel-pointer {
@@ -177,18 +227,29 @@
       transition: transform 3.2s cubic-bezier(0.12, 0.88, 0.18, 1);
     }
     .wheel-inner {
-      width: 126px; height: 126px; border-radius: 50%; background: #0b1018;
+      width: 126px; height: 126px; border-radius: 50%; background: #070a10;
       display: flex; align-items: center; justify-content: center; text-align: center;
       font-weight: 800; font-size: 14px; padding: 8px;
     }
   </style>
 </head>
 <body>
+  <!-- 1. HARİTASIZ, 60 FPS ANİMASYONLU AÇILIŞ EKRANI -->
+  <div id="welcomeScreen">
+    <canvas id="welcomeCanvas"></canvas>
+    <div class="welcome-content">
+      <h2 class="welcome-title">EFE İLE YAĞIZIN OYUN DÜNYASINA HOŞGELDİNİZ</h2>
+      <div class="welcome-sub">bambik</div>
+      <button class="welcome-btn" id="enterAppBtn" type="button">Giriş</button>
+    </div>
+  </div>
+
   <div id="app">
     <div id="map"></div>
     <div class="map-veil" id="mapVeil"></div>
     <div class="banner" id="banner"></div>
 
+    <!-- ROL ÇARKI -->
     <div class="overlay-modal" id="wheelModal">
       <div class="card" style="text-align:center;">
         <h1>ROLLER <span>DAĞITILIYOR</span></h1>
@@ -201,6 +262,7 @@
       </div>
     </div>
 
+    <!-- BİTİŞ EKRANI -->
     <div class="overlay-modal" id="endModal">
       <div class="card" style="text-align:center;">
         <h1 id="winnerTitle">MANHUNT <span>KAZANDI</span></h1>
@@ -210,6 +272,7 @@
       </div>
     </div>
 
+    <!-- OYUN İÇİ HUD -->
     <div class="hud" id="hud">
       <div style="display:flex;gap:8px;align-items:center;">
         <div class="pill" id="roomBadge">ODA • 0/10</div>
@@ -228,7 +291,8 @@
       <div id="playerList" style="display:flex;flex-direction:column;gap:6px;"></div>
     </aside>
 
-    <div class="screen" id="authScreen">
+    <!-- GİRİŞ / HESAP -->
+    <div class="screen hidden" id="authScreen">
       <div class="card">
         <div class="logo-box">⌖</div>
         <h1>MAN<span>HUNT</span></h1>
@@ -265,6 +329,7 @@
       </div>
     </div>
 
+    <!-- SUNUCU MENÜSÜ -->
     <div class="screen hidden" id="lobbyScreen">
       <div class="card">
         <h1>SUNUCU <span>MENÜSÜ</span></h1>
@@ -295,6 +360,7 @@
       </div>
     </div>
 
+    <!-- CANLI LOBİ -->
     <div class="screen hidden" id="roomLobbyScreen">
       <div class="card">
         <h1>CANLI <span>LOBİ</span></h1>
@@ -306,6 +372,7 @@
       </div>
     </div>
 
+    <!-- ODALAR MODALI (SADECE KODLA) -->
     <div class="overlay-modal" id="roomsModal">
       <div class="card">
         <h1>ODA <span>KODU GİR</span></h1>
@@ -318,6 +385,7 @@
       </div>
     </div>
 
+    <!-- ADMIN PANELİ -->
     <button class="admin-fab" type="button" id="adminFab">🛡 Admin</button>
     <div class="admin-drawer" id="adminDrawer">
       <div id="adminLockView">
@@ -359,10 +427,68 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, set, get, update, remove, onValue, onDisconnect, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
+    /* ===== 60 FPS HARİTASIZ AÇILIŞ CANVAS ANİMASYONU ===== */
+    const welcomeScreen = document.getElementById("welcomeScreen");
+    const welcomeCanvas = document.getElementById("welcomeCanvas");
+    const wCtx = welcomeCanvas.getContext("2d");
+    let welcomeActive = true;
+    const particles = Array.from({ length: 48 }, () => ({
+      x: Math.random(), y: Math.random(),
+      vx: (Math.random() - 0.5) * 0.0007, vy: (Math.random() - 0.5) * 0.0007,
+      r: 1.5 + Math.random() * 2.8, hue: Math.random() > 0.35 ? "244,63,94" : "56,189,248"
+    }));
+    function resizeWelcome() {
+      welcomeCanvas.width = window.innerWidth * devicePixelRatio;
+      welcomeCanvas.height = window.innerHeight * devicePixelRatio;
+      wCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
+    resizeWelcome();
+    window.addEventListener("resize", resizeWelcome);
+    function drawWelcome() {
+      if (!welcomeActive) return;
+      const w = window.innerWidth, h = window.innerHeight;
+      wCtx.clearRect(0, 0, w, h);
+      for (const p of particles) {
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > 1) p.vx *= -1;
+        if (p.y < 0 || p.y > 1) p.vy *= -1;
+        wCtx.beginPath();
+        wCtx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+        wCtx.fillStyle = `rgba(${p.hue},0.65)`;
+        wCtx.fill();
+      }
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = (particles[i].x - particles[j].x) * w;
+          const dy = (particles[i].y - particles[j].y) * h;
+          const d = Math.hypot(dx, dy);
+          if (d < 130) {
+            wCtx.beginPath();
+            wCtx.moveTo(particles[i].x * w, particles[i].y * h);
+            wCtx.lineTo(particles[j].x * w, particles[j].y * h);
+            wCtx.strokeStyle = `rgba(244,63,94,${(1 - d / 130) * 0.16})`;
+            wCtx.lineWidth = 1;
+            wCtx.stroke();
+          }
+        }
+      }
+      requestAnimationFrame(drawWelcome);
+    }
+    requestAnimationFrame(drawWelcome);
+
+    document.getElementById("enterAppBtn").addEventListener("click", () => {
+      welcomeActive = false;
+      welcomeScreen.classList.add("hidden");
+      document.getElementById("authScreen").classList.remove("hidden");
+      requestGps();
+    });
+
+    /* ===== SABİTLER & FIREBASE ===== */
     const VALID_KEYS = ["HOSKO-2026", "MANHUNT-10", "efeyagız47"];
     const ADMIN_KEY = "ADMIN-2026";
     const MAX_PLAYERS = 10;
     const TAG_RADIUS_M = 18;
+    const HUNTER_ZONE_RADIUS_M = 180; // Sivillerin Manhunt etrafında gördüğü geniş alan çemberi
 
     const firebaseConfig = {
       apiKey: "AIzaSyCnX3G7PHg81KinmujtsQiLiKHHtxsXlso",
@@ -373,12 +499,19 @@
       messagingSenderId: "590553857971",
       appId: "1:590553857971:web:4ffc7fc049de0c81d955c6"
     };
-
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
-    const map = L.map("map", { zoomControl: false }).setView([41.061, 28.899], 15);
-    const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 });
+    /* ===== HARİTA (AKICI ZOOM, CANVAS RENDER) ===== */
+    const map = L.map("map", {
+      zoomControl: false,
+      preferCanvas: true,
+      zoomAnimation: true,
+      markerZoomAnimation: true,
+      fadeAnimation: true
+    }).setView([41.061, 28.899], 15);
+
+    const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, updateWhenIdle: false, keepBuffer: 4 });
     osm.on("tileerror", () => {
       if (!map._esriAdded) {
         map._esriAdded = true;
@@ -387,23 +520,16 @@
     });
     osm.addTo(map);
 
+    /* ===== 60 FPS MOUSE REVEAL (GİRİŞ/LOBİ) ===== */
     const mapVeil = document.getElementById("mapVeil");
     let targetX = window.innerWidth * 0.5, targetY = window.innerHeight * 0.5;
     let curX = targetX, curY = targetY, targetR = 0, curR = 0, pointerInside = false;
-
-    window.addEventListener("pointermove", (e) => {
-      targetX = e.clientX; targetY = e.clientY; pointerInside = true; targetR = 230;
-    }, { passive: true });
+    window.addEventListener("pointermove", (e) => { targetX = e.clientX; targetY = e.clientY; pointerInside = true; targetR = 230; }, { passive: true });
     document.addEventListener("pointerleave", () => { pointerInside = false; targetR = 0; });
-
     function tickMapReveal() {
-      if (document.body.classList.contains("in-game")) {
-        curR = 0;
-      } else {
+      if (!document.body.classList.contains("in-game")) {
         const desiredR = pointerInside ? targetR : 0;
-        curX += (targetX - curX) * 0.22;
-        curY += (targetY - curY) * 0.22;
-        curR += (desiredR - curR) * 0.16;
+        curX += (targetX - curX) * 0.22; curY += (targetY - curY) * 0.22; curR += (desiredR - curR) * 0.16;
         mapVeil.style.setProperty("--mx", `${curX.toFixed(1)}px`);
         mapVeil.style.setProperty("--my", `${curY.toFixed(1)}px`);
         mapVeil.style.setProperty("--reveal-r", `${curR.toFixed(1)}px`);
@@ -412,10 +538,11 @@
     }
     requestAnimationFrame(tickMapReveal);
 
+    /* ===== DURUM DEĞİŞKENLERİ ===== */
     let isRegisterMode = false, isAdmin = false, currentUserKey = null, currentNick = "", currentRoom = null;
     let myLatLng = null, bestAccuracy = Infinity, pendingJump = null, manualOverride = false, centeredOnce = false;
     let roomState = {}, roomUnsub = null, watchId = null, spinTimer = null;
-    let markers = {}, circles = {}, lines = {}, lastTaggedSnapshot = "", myTagged = false, wheelPlayedSpin = 0, tagLock = new Set();
+    let markers = {}, circles = {}, zoneCircles = {}, lines = {}, lastTaggedSnapshot = "", myTagged = false, wheelPlayedSpin = 0, tagLock = new Set();
 
     const keyInput = document.getElementById("keyInput"), nickInput = document.getElementById("nickInput"), passInput = document.getElementById("passInput");
     const modeToggle = document.getElementById("modeToggle"), submitBtn = document.getElementById("submitBtn"), errText = document.getElementById("errText");
@@ -485,18 +612,15 @@
       if (manualOverride) return;
       const { latitude: lat, longitude: lng, accuracy } = pos.coords;
       const next = [lat, lng];
-
       if (myLatLng && distMeters(myLatLng, next) > 250 && accuracy > bestAccuracy * 1.8) {
         const sameAsPending = pendingJump && distMeters(pendingJump, next) < 80;
         pendingJump = next;
         if (!sameAsPending) { setGpsState("err", `Sapma süzüldü (±${Math.round(accuracy)}m)`); return; }
       }
       pendingJump = null;
-
       myLatLng = next;
       bestAccuracy = Math.min(bestAccuracy, accuracy);
       if (!centeredOnce) { map.setView(myLatLng, 17); centeredOnce = true; }
-
       setGpsState(accuracy > 150 ? "err" : "ok", myTagged ? "Ebelendi • GPS gizli" : `Canlı GPS (±${Math.round(accuracy)}m)`);
       if (currentRoom && currentUserKey && !myTagged) {
         await update(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`), { lat, lng, accuracy, updatedAt: Date.now() });
@@ -506,8 +630,8 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden && !manualOverride) requestGps(); });
     window.addEventListener("focus", () => { if (!manualOverride) requestGps(); });
     document.getElementById("retryGpsBtn").addEventListener("click", () => { manualOverride = false; bestAccuracy = Infinity; centeredOnce = false; requestGps(); });
-    requestGps();
 
+    /* ===== GİRİŞ ===== */
     submitBtn.addEventListener("click", async () => {
       const accessKey = (keyInput.value || "").trim(), nick = (nickInput.value || "").trim(), pass = (passInput.value || "").trim();
       if (!VALID_KEYS.includes(accessKey)) return (errText.textContent = "Erişim anahtarı geçersiz.");
@@ -548,7 +672,13 @@
       document.getElementById("createPane").style.display = "block"; document.getElementById("joinPane").style.display = "none";
     });
 
+    /* ===== KONUM ZORUNLULUĞU İLE ODAYA KATIL / KUR ===== */
+    function hasValidLocation() {
+      return Array.isArray(myLatLng) && Number.isFinite(myLatLng[0]) && Number.isFinite(myLatLng[1]);
+    }
+
     document.getElementById("joinRoomBtn").addEventListener("click", async () => {
+      if (!hasValidLocation()) return (document.getElementById("lobbyErr").textContent = "Konumun kapalı! Lobiye katılmak için GPS izni ver.");
       const code = (document.getElementById("joinCodeInput").value || "").trim().toUpperCase();
       if (code.length !== 6) return (document.getElementById("lobbyErr").textContent = "6 haneli oda kodu zorunlu.");
       const ok = await enterRoomLobby(code);
@@ -556,6 +686,7 @@
     });
 
     document.getElementById("createRoomBtn").addEventListener("click", async () => {
+      if (!hasValidLocation()) return (document.getElementById("lobbyErr").textContent = "Konumun kapalı! Sunucu kurmak için GPS izni ver.");
       const roomName = (document.getElementById("roomNameInput").value || "").trim();
       const code = (document.getElementById("createCodeInput").value || "").trim().toUpperCase();
       const sec = Math.max(0, Math.min(600, Number(document.getElementById("headStartSecInput").value) || 120));
@@ -575,6 +706,7 @@
     }
 
     async function enterRoomLobby(code) {
+      if (!hasValidLocation()) { document.getElementById("lobbyErr").textContent = "Konum izni olmadan odaya girilemez."; return false; }
       document.getElementById("lobbyErr").textContent = "";
       const metaSnap = await get(ref(db, `rooms/${code}/meta`));
       if (!metaSnap.exists()) return false;
@@ -583,7 +715,7 @@
         if (!players[currentUserKey] && Object.keys(players).length >= MAX_PLAYERS) return;
         players[currentUserKey] = {
           ...(players[currentUserKey] || {}), nick: currentNick, role: null, tagged: false, updatedAt: Date.now(),
-          ...(myLatLng ? { lat: myLatLng[0], lng: myLatLng[1], accuracy: bestAccuracy === Infinity ? 40 : bestAccuracy } : {})
+          lat: myLatLng[0], lng: myLatLng[1], accuracy: bestAccuracy === Infinity ? 40 : bestAccuracy
         };
         return players;
       });
@@ -598,6 +730,7 @@
       return true;
     }
 
+    /* ===== ROL DAĞITIMI (3 kişide 1 Manhunt / 2 Sivil, 10 kişide 4/6) ===== */
     function getHunterCount(totalPlayers) {
       if (totalPlayers <= 1) return 0;
       if (totalPlayers <= 3) return 1;
@@ -605,7 +738,6 @@
       if (totalPlayers <= 8) return 3;
       return 4;
     }
-
     function assignRoles(playerIds) {
       const shuffled = [...playerIds].sort(() => Math.random() - 0.5);
       const hunterCount = getHunterCount(shuffled.length);
@@ -652,6 +784,7 @@
       document.getElementById("roomsModal").style.display = "flex";
     });
     document.getElementById("modalJoinBtn").addEventListener("click", async () => {
+      if (!hasValidLocation()) return (document.getElementById("roomsModalErr").textContent = "Konumun kapalı!");
       const code = (document.getElementById("modalCodeInput").value || "").trim().toUpperCase();
       if (code.length !== 6) return (document.getElementById("roomsModalErr").textContent = "6 haneli kod gir.");
       const ok = await enterRoomLobby(code);
@@ -664,6 +797,7 @@
     document.getElementById("centerBtn").addEventListener("click", () => { requestGps(); if (myLatLng) map.setView(myLatLng, 17); });
     document.getElementById("sideToggle").addEventListener("click", () => document.getElementById("sidePanel").classList.toggle("open"));
 
+    /* ===== ADMIN PANELİ ===== */
     const adminDrawer = document.getElementById("adminDrawer");
     document.getElementById("adminFab").addEventListener("click", () => adminDrawer.classList.toggle("open"));
     document.getElementById("adminUnlockBtn").addEventListener("click", () => {
@@ -700,13 +834,11 @@
       const id = document.getElementById("targetPlayerSelect").value;
       if (isAdmin && currentRoom && id) { await remove(ref(db, `rooms/${currentRoom}/players/${id}`)); await cleanupRoomIfEmpty(currentRoom); }
     });
-
     document.getElementById("moveTargetToMeBtn").addEventListener("click", async () => {
       const id = document.getElementById("targetPlayerSelect").value;
       if (!isAdmin || !currentRoom || !id || !myLatLng) return;
       await update(ref(db, `rooms/${currentRoom}/players/${id}`), { lat: myLatLng[0], lng: myLatLng[1], updatedAt: Date.now() });
     });
-
     document.getElementById("spawnBotBtn").addEventListener("click", async () => {
       if (!isAdmin || !currentRoom) return;
       const base = myLatLng || [41.061, 28.899];
@@ -720,7 +852,6 @@
       });
       if (!tx.committed) showBanner("Saha dolu (10/10)");
     });
-
     document.getElementById("fillBotsBtn").addEventListener("click", async () => {
       if (!isAdmin || !currentRoom) return;
       const currCount = Object.keys(roomState.players || {}).length;
@@ -734,7 +865,6 @@
         });
       }
     });
-
     document.getElementById("moveBotsBtn").addEventListener("click", async () => {
       if (!isAdmin || !currentRoom) return;
       for (const [id, p] of Object.entries(roomState.players || {})) {
@@ -743,27 +873,31 @@
         }
       }
     });
-
     document.getElementById("clearBotsBtn").addEventListener("click", async () => {
       if (!isAdmin || !currentRoom) return;
       for (const [id, p] of Object.entries(roomState.players || {})) { if (p.isBot) await remove(ref(db, `rooms/${currentRoom}/players/${id}`)); }
     });
-
     document.getElementById("endToLobbyBtn").addEventListener("click", async () => {
       document.getElementById("endModal").style.display = "none";
       if (currentRoom) await update(ref(db, `rooms/${currentRoom}/meta`), { status: "lobby", winner: null });
     });
 
+    /* ===== HARİTA KATMANLARI & GÖRÜNÜRLÜK KURALLARI ===== */
     function clearMapLayers() {
       Object.values(markers).forEach((m) => map.removeLayer(m)); markers = {};
       Object.values(circles).forEach((c) => map.removeLayer(c)); circles = {};
+      Object.values(zoneCircles).forEach((z) => map.removeLayer(z)); zoneCircles = {};
       Object.values(lines).forEach((l) => map.removeLayer(l)); lines = {};
     }
 
-    function canSeePlayerLocation(targetId, targetPlayer, myRole) {
-      if (isAdmin || targetId === currentUserKey) return true;
-      if (myRole === "sivil") return targetPlayer?.role === "sivil";
-      return true;
+    // exact = nokta konumu, zone = geniş yuvarlak çember, none = gizli
+    function getVisibilityMode(targetId, targetPlayer, myRole) {
+      if (isAdmin || targetId === currentUserKey) return "exact";
+      if (myRole === "manhunt") return "exact"; // Manhuntlar tüm sivilleri VE diğer manhuntları net görür
+      if (myRole === "sivil") {
+        return targetPlayer?.role === "manhunt" ? "zone" : "exact"; // Siviller birbirini net görür, manhuntları geniş çember olarak görür
+      }
+      return "none";
     }
 
     async function checkProximityTag(players) {
@@ -794,16 +928,20 @@
         listEl.dataset.sig = signature;
         listEl.innerHTML = entries.length ? "" : `<div style="color:var(--muted);font-size:12px;">Sahada oyuncu yok</div>`;
         entries.forEach(([id, p]) => {
-          const visibleLoc = canSeePlayerLocation(id, p, myRole);
-          const d = (visibleLoc && !p.tagged && typeof p.lat === "number" && myLatLng) ? distMeters(myLatLng, [p.lat, p.lng]) : null;
+          const mode = getVisibilityMode(id, p, myRole);
+          const d = (mode === "exact" && !p.tagged && typeof p.lat === "number" && myLatLng) ? distMeters(myLatLng, [p.lat, p.lng]) : null;
           const row = document.createElement("div");
           row.className = "player-row" + (p.tagged ? " tagged" : "");
-          const actionHtml = isAdmin
+
+          // Ebele butonu hem Admin hem Manhunt için açık (Manhunt yalnızca sivilleri ebeleyebilir)
+          const canTag = isAdmin || (myRole === "manhunt" && p.role !== "manhunt" && id !== currentUserKey && !p.tagged);
+          const actionHtml = canTag
             ? `<button class="tag-btn ${p.tagged ? "undo" : ""}" data-t="${id}">${p.tagged ? "Geri" : "Ebele"}</button>`
             : `<span style="color:var(--muted);font-size:11px;">${p.tagged ? "Ebelendi" : "Aktif"}</span>`;
-          const locText = p.tagged ? "GPS gizli" : (!visibleLoc ? "Konum gizli" : (d !== null ? d + "m" : "GPS yok"));
-          const roleLabel = (!isAdmin && myRole === "sivil" && p.role === "manhunt") ? "BİLİNMEYEN" : (p.role === "manhunt" ? "AVCI" : "SİVİL");
-          const focusBtn = visibleLoc ? `<button class="mini-btn" data-f="${id}">📍</button>` : "";
+
+          const locText = p.tagged ? "GPS gizli" : (mode === "zone" ? "Bölge çemberi" : (d !== null ? d + "m" : "GPS yok"));
+          const roleLabel = p.role === "manhunt" ? "AVCI" : "SİVİL";
+          const focusBtn = (mode === "exact" && !p.tagged) ? `<button class="mini-btn" data-f="${id}">📍</button>` : "";
           row.innerHTML = `
             <div><strong>${p.nick || id}</strong> [${roleLabel}] ${p.tagged ? "• EBELEDİ" : ""}<br/><span style="color:var(--muted);">${locText}</span></div>
             <div style="display:flex;gap:4px;align-items:center;">${focusBtn}${actionHtml}</div>`;
@@ -811,13 +949,16 @@
         });
         listEl.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => {
           const id = b.dataset.f, p = players[id];
-          if (p && canSeePlayerLocation(id, p, myRole) && typeof p.lat === "number" && !p.tagged) map.setView([p.lat, p.lng], 17);
+          if (p && getVisibilityMode(id, p, myRole) === "exact" && typeof p.lat === "number" && !p.tagged) map.setView([p.lat, p.lng], 17);
         }));
         listEl.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", async () => {
-          if (!isAdmin || !currentRoom) return;
-          const id = b.dataset.t, nextTagged = !players[id]?.tagged;
+          if (!currentRoom) return;
+          const id = b.dataset.t;
+          if (!isAdmin && (myRole !== "manhunt" || players[id]?.role === "manhunt")) return;
+          const nextTagged = !players[id]?.tagged;
           if (!nextTagged) tagLock.delete(id);
-          await update(ref(db, `rooms/${currentRoom}/players/${id}`), { tagged: nextTagged, taggedBy: nextTagged ? "Admin" : null, ...(nextTagged ? { lat: null, lng: null } : {}) });
+          await update(ref(db, `rooms/${currentRoom}/players/${id}`), { tagged: nextTagged, taggedBy: nextTagged ? currentNick : null, ...(nextTagged ? { lat: null, lng: null } : {}) });
+          if (nextTagged) showBanner(`${players[id]?.nick || id} ebelendi!`);
         }));
       }
 
@@ -894,23 +1035,63 @@
         lastTaggedSnapshot = taggedNames;
         renderSideAndRoster();
 
+        // Eskiyen veya görünürlük dışı kalan katmanları temizle
         Object.keys(markers).forEach((id) => {
           const p = players[id];
-          const visibleLoc = canSeePlayerLocation(id, p, myRole);
-          if (!p || !visibleLoc || p.tagged || typeof p.lat !== "number" || typeof p.lng !== "number") {
-            if (markers[id]) { map.removeLayer(markers[id]); delete markers[id]; }
-            if (circles[id]) { map.removeLayer(circles[id]); delete circles[id]; }
-            if (lines[id]) { map.removeLayer(lines[id]); delete lines[id]; }
+          if (!p || getVisibilityMode(id, p, myRole) !== "exact" || p.tagged || typeof p.lat !== "number" || typeof p.lng !== "number") {
+            map.removeLayer(markers[id]); delete markers[id];
           }
         });
+        Object.keys(circles).forEach((id) => {
+          const p = players[id];
+          if (!p || getVisibilityMode(id, p, myRole) !== "exact" || p.tagged || typeof p.lat !== "number" || typeof p.lng !== "number") {
+            map.removeLayer(circles[id]); delete circles[id];
+          }
+        });
+        Object.keys(zoneCircles).forEach((id) => {
+          const p = players[id];
+          if (!p || getVisibilityMode(id, p, myRole) !== "zone" || p.tagged || typeof p.lat !== "number" || typeof p.lng !== "number") {
+            map.removeLayer(zoneCircles[id]); delete zoneCircles[id];
+          }
+        });
+        Object.keys(lines).forEach((id) => {
+          const p = players[id];
+          if (!p || getVisibilityMode(id, p, myRole) !== "exact" || p.tagged || typeof p.lat !== "number" || typeof p.lng !== "number") {
+            map.removeLayer(lines[id]); delete lines[id];
+          }
+        });
+
+        // Güncel katmanları çiz
         Object.entries(players).forEach(([id, p]) => {
-          if (!canSeePlayerLocation(id, p, myRole)) return;
           if (p.tagged || typeof p.lat !== "number" || typeof p.lng !== "number") return;
+          const mode = getVisibilityMode(id, p, myRole);
           const color = p.role === "manhunt" ? "#e11d48" : "#0284c7";
+
+          if (mode === "zone") {
+            // Sivillerin gördüğü geniş Manhunt bölge çemberi (tam nokta yok)
+            if (!zoneCircles[id]) {
+              zoneCircles[id] = L.circle([p.lat, p.lng], {
+                radius: HUNTER_ZONE_RADIUS_M,
+                color: "#e11d48",
+                weight: 2,
+                dashArray: "8,6",
+                fillColor: "#e11d48",
+                fillOpacity: 0.14
+              }).addTo(map).bindTooltip("Avcı Bölgesi", { sticky: true });
+            } else {
+              zoneCircles[id].setLatLng([p.lat, p.lng]);
+            }
+            return;
+          }
+
+          if (mode !== "exact") return;
+
           if (!markers[id]) {
             markers[id] = L.circleMarker([p.lat, p.lng], { radius: id === currentUserKey ? 10 : 8, color: "#ffffff", weight: 2, fillColor: color, fillOpacity: 0.95 })
               .addTo(map).bindTooltip(p.nick || id, { permanent: true, direction: "top" });
-          } else markers[id].setLatLng([p.lat, p.lng]).setStyle({ fillColor: color });
+          } else {
+            markers[id].setLatLng([p.lat, p.lng]).setStyle({ fillColor: color });
+          }
           if (typeof p.accuracy === "number") {
             const r = Math.min(p.accuracy, 150);
             if (!circles[id]) circles[id] = L.circle([p.lat, p.lng], { radius: r, color, weight: 1, fillColor: color, fillOpacity: 0.14 }).addTo(map);
