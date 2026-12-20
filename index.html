@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
-      --bg: #070b14;
-      --panel: rgba(15, 23, 42, 0.92);
+      --bg: #050913;
+      --panel: rgba(10, 17, 34, 0.78);
       --border: rgba(148, 163, 184, 0.22);
       --text: #f8fafc;
       --muted: #94a3b8;
@@ -17,29 +17,37 @@
       --ok: #22c55e;
     }
     * { box-sizing: border-box; }
-    html, body, #app, #map { width: 100%; height: 100%; margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; }
-    #map { position: fixed; inset: 0; z-index: 1; }
-    #fallbackMap {
-      display: none;
+    html, body, #app, #map { width: 100%; height: 100%; margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
+    #map { position: fixed; inset: 0; z-index: 1; filter: saturate(0.85) contrast(1.06); }
+    .leaflet-control-attribution { display: none !important; }
+
+    .radar-layer {
       position: fixed;
       inset: 0;
       z-index: 2;
-      background:
-        radial-gradient(circle at center, rgba(56,189,248,0.12), transparent 60%),
-        repeating-linear-gradient(0deg, rgba(148,163,184,0.09) 0 1px, transparent 1px 40px),
-        repeating-linear-gradient(90deg, rgba(148,163,184,0.09) 0 1px, transparent 1px 40px),
-        #070b14;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 24px;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 18%, rgba(5, 9, 19, 0.55) 100%);
     }
-    .leaflet-control-attribution { display: none !important; }
+    .radar-sweep {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 140vmax;
+      height: 140vmax;
+      margin-left: -70vmax;
+      margin-top: -70vmax;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, rgba(56,189,248,0.18), transparent 28%, transparent 100%);
+      animation: sweep 7s linear infinite;
+      opacity: 0.55;
+    }
+    @keyframes sweep { to { transform: rotate(360deg); } }
+
     .hud {
       position: fixed;
-      top: 12px;
-      left: 12px;
-      right: 12px;
+      top: 14px;
+      left: 14px;
+      right: 14px;
       z-index: 10;
       display: flex;
       gap: 8px;
@@ -51,12 +59,16 @@
     .pill {
       pointer-events: auto;
       background: var(--panel);
+      backdrop-filter: blur(14px);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 8px 12px;
+      padding: 8px 14px;
       font-size: 13px;
-      backdrop-filter: blur(10px);
+      letter-spacing: 0.04em;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
+    .hud-right { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
+
     .overlay {
       position: fixed;
       inset: 0;
@@ -65,28 +77,30 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
-      background: rgba(2, 6, 23, 0.85);
+      background: radial-gradient(circle at top, rgba(56,189,248,0.14), rgba(2, 6, 23, 0.86) 65%);
       backdrop-filter: blur(10px);
     }
     .card {
       width: 100%;
-      max-width: 440px;
+      max-width: 540px;
       background: var(--panel);
+      backdrop-filter: blur(14px);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
     }
-    h1 { margin: 0 0 6px; font-size: 24px; }
-    p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
-    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+    h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: 0.08em; }
+    .sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
     input, select, button {
       width: 100%;
-      padding: 12px 14px;
+      padding: 13px 14px;
       border-radius: 12px;
       border: 1px solid var(--border);
       font-size: 15px;
     }
-    input, select { background: rgba(2, 6, 23, 0.7); color: var(--text); }
+    input, select { background: rgba(2, 6, 23, 0.75); color: var(--text); }
     button {
       margin-top: 12px;
       background: var(--accent);
@@ -95,32 +109,47 @@
       cursor: pointer;
       border: none;
     }
-    button.secondary { background: rgba(148, 163, 184, 0.18); color: var(--text); }
-    .row { display: flex; gap: 8px; }
+    button.secondary { background: rgba(148, 163, 184, 0.16); color: var(--text); border: 1px solid var(--border); }
     .players { margin-top: 12px; font-size: 13px; color: var(--muted); }
     .err { color: var(--danger); font-size: 13px; margin-top: 8px; min-height: 18px; }
+    #fallbackMap {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      background:
+        repeating-linear-gradient(0deg, rgba(148,163,184,0.08) 0 1px, transparent 1px 42px),
+        repeating-linear-gradient(90deg, rgba(148,163,184,0.08) 0 1px, transparent 1px 42px),
+        #050913;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
   </style>
 </head>
 <body>
   <div id="app">
     <div id="map"></div>
+    <div class="radar-layer"><div class="radar-sweep"></div></div>
     <div id="fallbackMap">
       <div class="card">
-        <strong>Taktik Harita Yedegi</strong>
-        <p id="fallbackText">Harita sunucusuna erişilemiyor; GPS koordinatları yine de canlı güncelleniyor.</p>
+        <strong>Taktik Harita Yedeği</strong>
+        <p class="sub" style="margin-top:6px;">Harita karoları yüklenemese de GPS koordinatları canlı akıyor.</p>
       </div>
     </div>
 
     <div class="hud" id="hud" style="display:none;">
       <div class="pill" id="roomBadge">ODA: -</div>
-      <div class="pill" id="timerBadge">AVANS: 02:00</div>
-      <button class="pill secondary" id="centerBtn" style="width:auto;margin:0;padding:8px 12px;">Konumum</button>
+      <div class="hud-right">
+        <div class="pill" id="timerBadge">AVANS: 02:00</div>
+        <button class="pill secondary" id="centerBtn" style="width:auto;margin:0;padding:8px 12px;">Konumum</button>
+      </div>
     </div>
 
     <div class="overlay" id="lobby">
       <div class="card">
         <h1>MANHUNT</h1>
-        <p>Oda kodu ile bağlan, konum izni ver. Avcı 2 dakika avans bekler.</p>
+        <p class="sub">Gerçek zamanlı GPS takibi • Avcı 2 dakika avans bekler</p>
         <label>İsim</label>
         <input id="nameInput" placeholder="Örn: Efe" maxlength="20" />
         <label>Oda Kodu</label>
@@ -155,7 +184,6 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
-
     const playerId = localStorage.getItem("mh_pid") || ("p_" + Math.random().toString(36).slice(2, 10));
     localStorage.setItem("mh_pid", playerId);
 
@@ -172,7 +200,7 @@
     function initMap() {
       try {
         map = L.map("map", { zoomControl: false }).setView([41.06, 28.9], 13);
-        const tiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 });
+        const tiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19 });
         tiles.on("tileerror", () => {
           document.getElementById("fallbackMap").style.display = "flex";
         });
@@ -195,31 +223,21 @@
       currentRole = document.getElementById("roleInput").value;
       if (!room) return setErr("Oda kodu gir.");
       setErr("");
-
       currentRoom = room;
       roomBadge.textContent = "ODA: " + room;
       startBtn.style.display = "block";
-
       try {
-        await set(ref(db, `rooms/${room}/players/${playerId}`), {
-          name,
-          role: currentRole,
-          updatedAt: Date.now()
-        });
+        await set(ref(db, `rooms/${room}/players/${playerId}`), { name, role: currentRole, updatedAt: Date.now() });
         watchRoom(room);
         startGPS(room);
-      } catch (e) {
+      } catch {
         setErr("Firebase yazma hatası: Realtime Database kurallarını kontrol et.");
       }
     });
 
     startBtn.addEventListener("click", async () => {
       if (!currentRoom) return;
-      const headStartUntil = Date.now() + 120_000; // 2 dakika avans
-      await update(ref(db, `rooms/${currentRoom}/meta`), {
-        startedAt: Date.now(),
-        headStartUntil
-      });
+      await update(ref(db, `rooms/${currentRoom}/meta`), { startedAt: Date.now(), headStartUntil: Date.now() + 120_000 });
       lobby.style.display = "none";
       hud.style.display = "flex";
     });
@@ -231,13 +249,8 @@
           const lat = pos.coords.latitude;
           const lng = pos.coords.longitude;
           myLatLng = [lat, lng];
-          if (map && !map._loadedOnce) {
-            map.setView(myLatLng, 16);
-            map._loadedOnce = true;
-          }
-          await update(ref(db, `rooms/${room}/players/${playerId}`), {
-            lat, lng, updatedAt: Date.now()
-          });
+          if (map && !map._loadedOnce) { map.setView(myLatLng, 16); map._loadedOnce = true; }
+          await update(ref(db, `rooms/${room}/players/${playerId}`), { lat, lng, updatedAt: Date.now() });
         },
         () => setErr("Konum izni verilmedi veya GPS kapalı."),
         { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
@@ -249,42 +262,28 @@
         const data = snap.val() || {};
         roomState = data;
         const players = data.players || {};
-        const list = Object.entries(players).map(([id, p]) => `${p.name} (${p.role === "hunter" ? "Avcı" : "Kaçan"})`);
+        const list = Object.entries(players).map(([, p]) => `${p.name} (${p.role === "hunter" ? "Avcı" : "Kaçan"})`);
         playersList.textContent = "Odadakiler: " + (list.length ? list.join(", ") : "-");
-
         if (data.meta?.headStartUntil && lobby.style.display !== "none") {
           lobby.style.display = "none";
           hud.style.display = "flex";
         }
-
-        const now = Date.now();
-        const until = data.meta?.headStartUntil || 0;
-        const huntActive = until > 0 && now >= until;
-
+        const huntActive = (data.meta?.headStartUntil || 0) > 0 && Date.now() >= data.meta.headStartUntil;
         if (!map) return;
         Object.keys(markers).forEach((id) => {
-          if (!players[id]) {
-            map.removeLayer(markers[id]);
-            delete markers[id];
-          }
+          if (!players[id]) { map.removeLayer(markers[id]); delete markers[id]; }
         });
-
         Object.entries(players).forEach(([id, p]) => {
           if (typeof p.lat !== "number" || typeof p.lng !== "number") return;
-          const isSelf = id === playerId;
-          const hideRunnerFromHunter = currentRole === "hunter" && p.role === "runner" && !huntActive;
-          if (hideRunnerFromHunter) {
+          const hideRunner = currentRole === "hunter" && p.role === "runner" && !huntActive;
+          if (hideRunner) {
             if (markers[id]) { map.removeLayer(markers[id]); delete markers[id]; }
             return;
           }
           const color = p.role === "hunter" ? "#ef4444" : "#22c55e";
           if (!markers[id]) {
             markers[id] = L.circleMarker([p.lat, p.lng], {
-              radius: isSelf ? 10 : 8,
-              color: "#fff",
-              weight: 2,
-              fillColor: color,
-              fillOpacity: 0.95
+              radius: id === playerId ? 10 : 8, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.95
             }).addTo(map).bindTooltip(p.name || id, { permanent: true, direction: "top" });
           } else {
             markers[id].setLatLng([p.lat, p.lng]);
@@ -295,15 +294,10 @@
 
     setInterval(() => {
       const until = roomState?.meta?.headStartUntil || 0;
-      if (!until) {
-        timerBadge.textContent = "AVANS: 02:00";
-        return;
-      }
+      if (!until) { timerBadge.textContent = "AVANS: 02:00"; return; }
       const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
       if (left > 0) {
-        const m = String(Math.floor(left / 60)).padStart(2, "0");
-        const s = String(left % 60).padStart(2, "0");
-        timerBadge.textContent = `AVANS: ${m}:${s}`;
+        timerBadge.textContent = `AVANS: ${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
       } else {
         timerBadge.textContent = "AV AKTİF";
       }
