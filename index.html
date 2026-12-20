@@ -18,9 +18,32 @@
       background: var(--bg); color: var(--text);
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow: hidden;
     }
-    #map { position: fixed; inset: 0; z-index: 1; }
+    #map { position: fixed; inset: 0; z-index: 1; transform: translateZ(0); }
     .leaflet-control-attribution { display: none !important; }
     .leaflet-interactive { transition: transform 0.18s linear; }
+
+    .map-veil {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(225, 29, 72, 0.14), transparent 60%),
+        linear-gradient(180deg, rgba(8, 12, 18, 0.96), rgba(6, 9, 14, 0.98));
+      -webkit-mask-image: radial-gradient(
+        circle var(--reveal-r, 0px) at var(--mx, 50%) var(--my, 50%),
+        transparent 0%,
+        transparent 58%,
+        rgba(0, 0, 0, 0.65) 78%,
+        #000 100%
+      );
+      mask-image: radial-gradient(
+        circle var(--reveal-r, 0px) at var(--mx, 50%) var(--my, 50%),
+        transparent 0%,
+        transparent 58%,
+        rgba(0, 0, 0, 0.65) 78%,
+        #000 100%
+      );
+      will-change: -webkit-mask-image, mask-image;
+    }
+    body.in-game .map-veil { opacity: 0; transition: opacity 0.25s ease; }
 
     .hud {
       position: fixed; top: 14px; left: 14px; right: 14px; z-index: 12;
@@ -34,7 +57,7 @@
 
     .screen {
       position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px;
-      background: rgba(8, 12, 18, 0.42); backdrop-filter: blur(3px);
+      background: rgba(8, 12, 18, 0.18);
     }
     .screen.hidden { display: none; }
     .card {
@@ -163,6 +186,7 @@
 <body>
   <div id="app">
     <div id="map"></div>
+    <div class="map-veil" id="mapVeil"></div>
     <div class="banner" id="banner"></div>
 
     <div class="overlay-modal" id="wheelModal">
@@ -362,6 +386,31 @@
       }
     });
     osm.addTo(map);
+
+    const mapVeil = document.getElementById("mapVeil");
+    let targetX = window.innerWidth * 0.5, targetY = window.innerHeight * 0.5;
+    let curX = targetX, curY = targetY, targetR = 0, curR = 0, pointerInside = false;
+
+    window.addEventListener("pointermove", (e) => {
+      targetX = e.clientX; targetY = e.clientY; pointerInside = true; targetR = 230;
+    }, { passive: true });
+    document.addEventListener("pointerleave", () => { pointerInside = false; targetR = 0; });
+
+    function tickMapReveal() {
+      if (document.body.classList.contains("in-game")) {
+        curR = 0;
+      } else {
+        const desiredR = pointerInside ? targetR : 0;
+        curX += (targetX - curX) * 0.22;
+        curY += (targetY - curY) * 0.22;
+        curR += (desiredR - curR) * 0.16;
+        mapVeil.style.setProperty("--mx", `${curX.toFixed(1)}px`);
+        mapVeil.style.setProperty("--my", `${curY.toFixed(1)}px`);
+        mapVeil.style.setProperty("--reveal-r", `${curR.toFixed(1)}px`);
+      }
+      requestAnimationFrame(tickMapReveal);
+    }
+    requestAnimationFrame(tickMapReveal);
 
     let isRegisterMode = false, isAdmin = false, currentUserKey = null, currentNick = "", currentRoom = null;
     let myLatLng = null, bestAccuracy = Infinity, pendingJump = null, manualOverride = false, centeredOnce = false;
@@ -615,6 +664,7 @@
       document.getElementById("adminLockView").style.display = "none"; document.getElementById("adminPanelView").style.display = "block";
       if (myLatLng) { document.getElementById("manualLatInput").value = myLatLng[0].toFixed(6); document.getElementById("manualLngInput").value = myLatLng[1].toFixed(6); }
       renderSideAndRoster();
+      if (currentRoom) watchRoom(currentRoom);
     });
 
     document.getElementById("setManualPosBtn").addEventListener("click", async () => {
@@ -744,7 +794,7 @@
             ? `<button class="tag-btn ${p.tagged ? "undo" : ""}" data-t="${id}">${p.tagged ? "Geri" : "Ebele"}</button>`
             : `<span style="color:var(--muted);font-size:11px;">${p.tagged ? "Ebelendi" : "Aktif"}</span>`;
           const locText = p.tagged ? "GPS gizli" : (!visibleLoc ? "Konum gizli" : (d !== null ? d + "m" : "GPS yok"));
-          const roleLabel = (!isAdmin && myRole === "sivil" && p.role === "manhunt") ? "AVCI" : (p.role === "manhunt" ? "AVCI" : "SİVİL");
+          const roleLabel = (!isAdmin && myRole === "sivil" && p.role === "manhunt") ? "BİLİNMEYEN" : (p.role === "manhunt" ? "AVCI" : "SİVİL");
           const focusBtn = visibleLoc ? `<button class="mini-btn" data-f="${id}">📍</button>` : "";
           row.innerHTML = `
             <div><strong>${p.nick || id}</strong> [${roleLabel}] ${p.tagged ? "• EBELEDİ" : ""}<br/><span style="color:var(--muted);">${locText}</span></div>
