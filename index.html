@@ -573,7 +573,6 @@
     const DEFAULT_TAG_RADIUS_M = 18;
     const DEFAULT_ZONE_RADIUS_M = 180;
 
-    // [lat, lng] sirasi - Kocatepe, Yildirim ve Kartaltepe dis siniri (taslak)
     const PLAY_ZONE_POLYGON = [
       [41.0575, 28.8875],
       [41.0642, 28.8910],
@@ -765,15 +764,57 @@
       document.getElementById("lobbyGpsText").textContent = text;
     }
 
-    function requestGps() {
-      if (!navigator.geolocation) return setGpsState("err", "GPS yok");
-      setGpsState("", "GPS araniyor...");
-      navigator.geolocation.getCurrentPosition(applyPos, () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 });
-      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    /* KONUM İZNİ KONTROLÜ VE BUG FIX */
+    async function checkGeoPermission() {
+      if (!window.isSecureContext) {
+        setGpsState("err", "Konum icin HTTPS gerekli");
+        return "insecure";
+      }
+      if (!navigator.geolocation) {
+        setGpsState("err", "Bu cihazda GPS yok");
+        return "unsupported";
+      }
+      if (navigator.permissions?.query) {
+        try {
+          const st = await navigator.permissions.query({ name: "geolocation" });
+          if (st.state === "denied") {
+            setGpsState("err", "Konum izni engelli (Tarayici ayarindan ac)");
+          }
+          return st.state;
+        } catch {
+          return "prompt";
+        }
+      }
+      return "prompt";
+    }
+
+    async function requestGps() {
+      const perm = await checkGeoPermission();
+      if (perm === "insecure" || perm === "unsupported") return;
+
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+
+      setGpsState("", perm === "denied" ? "Izin engelli, ayarlari kontrol et" : "GPS araniyor...");
+
+      navigator.geolocation.getCurrentPosition(
+        applyPos,
+        (err) => {
+          if (err.code === 1) setGpsState("err", "Konum izni reddedildi");
+          else if (err.code === 2) setGpsState("err", "GPS sinyali alinamadi");
+          else setGpsState("err", "GPS zaman asimi, tekrar dene");
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 15000 }
+      );
+
       watchId = navigator.geolocation.watchPosition(
         applyPos,
-        (err) => setGpsState("err", err.code === 1 ? "Konum izni reddedildi" : `GPS hatasi (${err.code})`),
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 }
+        (err) => {
+          if (err.code === 1) setGpsState("err", "Konum izni reddedildi");
+        },
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
       );
     }
 
@@ -854,7 +895,9 @@
     function hasValidLocation() { return Array.isArray(myLatLng) && Number.isFinite(myLatLng[0]) && Number.isFinite(myLatLng[1]); }
 
     document.getElementById("joinRoomBtn").addEventListener("click", async () => {
-      if (!hasValidLocation()) return (document.getElementById("lobbyErr").textContent = "Konum izni zorunlu.");
+      if (!hasValidLocation()) {
+        return (document.getElementById("lobbyErr").textContent = "Konumun henuz gelmedi; Konumu Yenile'ye bas veya tarayici konum iznini ac.");
+      }
       const code = (document.getElementById("joinCodeInput").value || "").trim().toUpperCase();
       const pin = (document.getElementById("joinPinInput").value || "").trim();
       if (code.length !== 6) return (document.getElementById("lobbyErr").textContent = "6 haneli kod gir.");
@@ -863,7 +906,9 @@
     });
 
     document.getElementById("createRoomBtn").addEventListener("click", async () => {
-      if (!hasValidLocation()) return (document.getElementById("lobbyErr").textContent = "Konum izni zorunlu.");
+      if (!hasValidLocation()) {
+        return (document.getElementById("lobbyErr").textContent = "Konumun henuz gelmedi; Konumu Yenile'ye bas veya tarayici konum iznini ac.");
+      }
       const roomName = (document.getElementById("roomNameInput").value || "").trim();
       const code = (document.getElementById("createCodeInput").value || "").trim().toUpperCase();
       const maxPlayers = Math.max(2, Math.min(10, Number(document.getElementById("maxPlayersInput").value) || DEFAULT_MAX_PLAYERS));
@@ -1118,7 +1163,7 @@
         }
 
         card.onclick = () => {
-          if (myRole === "sivil" && !targetIsCivil) return; // Sivilin bastigi manhunt altinda hicbir sey cikmaz
+          if (myRole === "sivil" && !targetIsCivil) return;
           selectedPlayerId = selectedPlayerId === id ? null : id;
           renderHudAndList();
         };
