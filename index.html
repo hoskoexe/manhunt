@@ -192,7 +192,7 @@
     <div class="overlay-modal" id="wheelModal">
       <div class="card" style="text-align:center;">
         <h1>ROLLER <span>DAĞITILIYOR</span></h1>
-        <div class="sub">4 Manhunt / 6 Sivil kuralına göre çark dönüyor...</div>
+        <div class="sub">Rol dağılımına göre çark dönüyor...</div>
         <div class="wheel-wrap">
           <div class="wheel-pointer"></div>
           <div class="wheel-box" id="wheelBox"><div class="wheel-inner" id="wheelLabel">ÇARK</div></div>
@@ -598,9 +598,17 @@
       return true;
     }
 
+    function getHunterCount(totalPlayers) {
+      if (totalPlayers <= 1) return 0;
+      if (totalPlayers <= 3) return 1;
+      if (totalPlayers <= 5) return 2;
+      if (totalPlayers <= 8) return 3;
+      return 4;
+    }
+
     function assignRoles(playerIds) {
       const shuffled = [...playerIds].sort(() => Math.random() - 0.5);
-      const hunterCount = shuffled.length >= 10 ? 4 : Math.max(1, Math.round(shuffled.length * 0.4));
+      const hunterCount = getHunterCount(shuffled.length);
       const roles = {};
       shuffled.forEach((id, i) => { roles[id] = i < hunterCount ? "manhunt" : "sivil"; });
       return roles;
@@ -754,7 +762,7 @@
 
     function canSeePlayerLocation(targetId, targetPlayer, myRole) {
       if (isAdmin || targetId === currentUserKey) return true;
-      if (myRole === "sivil" && targetPlayer?.role === "manhunt") return false;
+      if (myRole === "sivil") return targetPlayer?.role === "sivil";
       return true;
     }
 
