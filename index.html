@@ -1856,6 +1856,105 @@ function requestGps() {
         renderMapLayers(players, myRole);
       });
     }
+    // GARANTİ CANLI GPS SENKRONU (Arayüze dokunmaz)
+(() => {
+  if (typeof map !== "undefined" && map && typeof map.on === "function") {
+    map.on("zoomstart", () => { if (typeof isZooming !== "undefined") isZooming = true; });
+    map.on("zoomend moveend", () => {
+      if (typeof isZooming !== "undefined") isZooming = false;
+      if (typeof pendingRenderAfterZoom !== "undefined" && pendingRenderAfterZoom && typeof renderMapLayers === "function") {
+        pendingRenderAfterZoom = false;
+        const p = (typeof roomState !== "undefined" && roomState?.players) || {};
+        const r = (typeof currentUserKey !== "undefined") ? p[currentUserKey]?.role : undefined;
+        renderMapLayers(p, r);
+      }
+    });
+  }
+
+  let liveWatchId = null;
+  let lastWriteMs = 0;
+
+  function forcePushAndRender(lat, lng, acc) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const now = Date.now();
+    const accuracy = Math.round(acc || 25);
+
+    if (typeof myLatLng !== "undefined") myLatLng = [lat, lng];
+    if (typeof bestAccuracy !== "undefined") bestAccuracy = accuracy;
+
+    if (typeof roomState !== "undefined" && roomState && typeof currentUserKey !== "undefined" && currentUserKey) {
+      roomState.players = roomState.players || {};
+      const prev = roomState.players[currentUserKey] || {};
+      roomState.players[currentUserKey] = {
+        ...prev,
+        nick: (typeof currentNick !== "undefined" && currentNick) || prev.nick || "Oyuncu",
+        lat,
+        lng,
+        accuracy,
+        online: true,
+        updatedAt: now
+      };
+      if (typeof isZooming !== "undefined") isZooming = false;
+      if (typeof renderMapLayers === "function") {
+        renderMapLayers(roomState.players, roomState.players[currentUserKey]?.role);
+      }
+    }
+
+    if (typeof currentRoom !== "undefined" && currentRoom && typeof currentUserKey !== "undefined" && currentUserKey && typeof db !== "undefined" && typeof ref === "function" && typeof update === "function") {
+      if (now - lastWriteMs >= 1000) {
+        lastWriteMs = now;
+        update(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`), {
+          nick: (typeof currentNick !== "undefined" && currentNick) || "Oyuncu",
+          lat,
+          lng,
+          accuracy,
+          online: true,
+          updatedAt: now
+        }).catch(() => {});
+      }
+    }
+  }
+
+  function startGuaranteedGps() {
+    if (!navigator.geolocation) return;
+    if (liveWatchId !== null) navigator.geolocation.clearWatch(liveWatchId);
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => forcePushAndRender(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }
+    );
+
+    liveWatchId = navigator.geolocation.watchPosition(
+      (pos) => forcePushAndRender(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+    );
+  }
+
+  const prevRequestGps = window.requestGps;
+  window.requestGps = function () {
+    try { if (typeof prevRequestGps === "function") prevRequestGps(); } catch (_) {}
+    startGuaranteedGps();
+  };
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") startGuaranteedGps();
+  });
+
+  const centerBtn = document.getElementById("centerMeBtn");
+  if (centerBtn) {
+    centerBtn.addEventListener("click", () => {
+      startGuaranteedGps();
+      if (Array.isArray(myLatLng) && typeof map !== "undefined") {
+        map.setView(myLatLng, Math.max(map.getZoom(), 17), { animate: true });
+      }
+    });
+  }
+
+  startGuaranteedGps();
+})();
+
   </script>
 </body>
 </html>
