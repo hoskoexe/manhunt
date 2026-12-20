@@ -31,52 +31,37 @@
       font-family: 'Outfit', system-ui, -apple-system, sans-serif; overflow: hidden;
     }
 
-    /* SINIR YAKLAŞMA KENAR UYARISI */
     #edgeWarn {
       position: fixed; inset: 0; z-index: 9; pointer-events: none;
       box-shadow: inset 0 0 0 0 rgba(255, 30, 66, 0);
       transition: box-shadow 0.25s ease;
     }
-    #edgeWarn.danger {
-      box-shadow: inset 0 0 42px 10px rgba(255, 30, 66, 0.65);
-    }
+    #edgeWarn.danger { box-shadow: inset 0 0 42px 10px rgba(255, 30, 66, 0.65); }
 
-    /* 3D AKŞAM HARİTA SAHNESİ */
     #mapStage {
       position: fixed; inset: 0; z-index: 1; overflow: hidden;
-      background: #0a0509;
-      perspective: 1400px;
+      background: #0a0509; perspective: 1400px;
     }
     #map {
       width: 100%; height: 100%; margin: 0; padding: 0;
-      background: #0a0509;
-      transform: translateZ(0);
-      transform-origin: 50% 50%;
-      transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
-      will-change: transform;
+      background: #0a0509; transform: translateZ(0); transform-origin: 50% 50%;
+      transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1); will-change: transform;
     }
-    body.map-3d #map {
-      transform: rotateX(34deg) scale(1.16) translateZ(0);
-    }
+    body.map-3d #map { transform: rotateX(34deg) scale(1.16) translateZ(0); }
     #map .leaflet-tile-pane {
       filter: invert(0.95) hue-rotate(182deg) brightness(0.92) contrast(1.22) saturate(1.22);
       will-change: transform;
     }
-    #map.esri-mode .leaflet-tile-pane {
-      filter: brightness(0.68) contrast(1.2) saturate(1.08);
-    }
+    #map.esri-mode .leaflet-tile-pane { filter: brightness(0.68) contrast(1.2) saturate(1.08); }
     .leaflet-control-attribution { display: none !important; }
 
-    /* DALGALI YANIP SÖNEN KONUM TİKLERİ */
     .pulse-wrap {
       position: relative; width: 44px; height: 44px;
       display: flex; align-items: center; justify-content: center;
       pointer-events: none; transform: translateZ(0);
       transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    body.map-3d .pulse-wrap {
-      transform: rotateX(-34deg) translateY(-6px) translateZ(0);
-    }
+    body.map-3d .pulse-wrap { transform: rotateX(-34deg) translateY(-6px) translateZ(0); }
     .pulse-ring {
       position: absolute; width: 18px; height: 18px; border-radius: 50%;
       animation: wavePulse 1.75s cubic-bezier(0.16, 1, 0.3, 1) infinite;
@@ -109,7 +94,6 @@
       100% { opacity: 1; transform: scale(1.14); }
     }
 
-    /* AÇILIŞ EKRANI (HARİTASIZ, 60 FPS) */
     #welcomeScreen {
       position: fixed; inset: 0; z-index: 100;
       display: flex; align-items: center; justify-content: center;
@@ -143,7 +127,6 @@
       cursor: pointer; box-shadow: 0 14px 36px rgba(225, 29, 72, 0.5);
     }
 
-    /* 60 FPS MOUSE REVEAL */
     .map-veil {
       position: fixed; inset: 0; z-index: 2; pointer-events: none;
       background:
@@ -155,7 +138,6 @@
     }
     body.in-game .map-veil { opacity: 0; transition: opacity 0.25s ease; }
 
-    /* SADELEŞTİRİLMİŞ HUD */
     .hud {
       position: fixed; top: 14px; left: 14px; right: 14px; z-index: 12;
       display: none; align-items: flex-start; justify-content: space-between; gap: 10px; pointer-events: none;
@@ -165,13 +147,10 @@
       pointer-events: auto;
       background: rgba(18, 9, 14, 0.92); backdrop-filter: blur(10px);
       border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px;
-      font-size: 13px; font-weight: 700; line-height: 1.45;
-      max-width: 58vw;
+      font-size: 13px; font-weight: 700; line-height: 1.45; max-width: 58vw;
     }
     .hud-meta { font-size: 11px; color: #fecdd3; margin-top: 3px; font-weight: 600; }
-    .hud-right {
-      pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
-    }
+    .hud-right { pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
     .hud-top-btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
     .hud-btn {
       background: rgba(18, 9, 14, 0.94); color: #fff5f7; border: 1px solid var(--border);
@@ -209,7 +188,6 @@
     .action-btn.ebe { background: #e11d48; border-color: #ff1e42; }
     .action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    /* EKRANLAR & KARTLAR */
     .screen {
       position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px;
       background: rgba(9, 4, 7, 0.22); overflow: auto;
@@ -285,28 +263,17 @@
     .err-text { color: #fda4af; font-size: 12px; margin-top: 8px; min-height: 16px; }
     .mini-btn { padding: 5px 9px; border-radius: 8px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); color: #fff5f7; font-size: 11px; font-weight: 700; cursor: pointer; }
 
-    /* PROFİL & 3D İSTATİSTİK */
     .profile-wrap { display: flex; flex-direction: column; gap: 12px; }
     .stats-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     @media (max-width: 600px) { .stats-kpis { grid-template-columns: repeat(2, 1fr); } }
-    .kpi-box {
-      background: var(--input); border: 1px solid var(--border); border-radius: 12px;
-      padding: 10px; text-align: center;
-    }
+    .kpi-box { background: var(--input); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; }
     .kpi-box strong { display: block; font-size: 18px; color: #fff; }
     .kpi-box span { font-size: 11px; color: var(--muted); }
-    .chart-3d-frame {
-      background: linear-gradient(180deg, rgba(28, 8, 16, 0.95), rgba(10, 4, 8, 0.98));
-      border: 1px solid var(--border); border-radius: 16px; padding: 10px;
-    }
+    .chart-3d-frame { background: linear-gradient(180deg, rgba(28, 8, 16, 0.95), rgba(10, 4, 8, 0.98)); border: 1px solid var(--border); border-radius: 16px; padding: 10px; }
     #stats3DCanvas { width: 100%; height: 220px; display: block; border-radius: 10px; cursor: pointer; }
     .badges-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .badge-pill {
-      padding: 6px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
-      background: rgba(225, 29, 72, 0.16); border: 1px solid rgba(255, 30, 66, 0.55); color: #fecdd3;
-    }
+    .badge-pill { padding: 6px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(225, 29, 72, 0.16); border: 1px solid rgba(255, 30, 66, 0.55); color: #fecdd3; }
 
-    /* CANLI LOBİ GELİŞMİŞ DÜZEN */
     .card.room-wide { max-width: 820px; }
     .room-grid { display: grid; grid-template-columns: 1.25fr 0.9fr; gap: 16px; margin-top: 12px; }
     @media (max-width: 720px) { .room-grid { grid-template-columns: 1fr; } }
@@ -315,9 +282,7 @@
       background: var(--input); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-top: 10px;
     }
 
-    /* Oyun içinde sağ alttaki Admin butonu gizli */
-    body.in-game .admin-fab,
-    body.in-game .admin-drawer { display: none !important; }
+    body.in-game .admin-fab, body.in-game .admin-drawer { display: none !important; }
 
     .banner {
       position: fixed; left: 50%; top: 96px; transform: translateX(-50%); z-index: 40;
@@ -340,7 +305,6 @@
 <body>
   <div id="edgeWarn"></div>
 
-  <!-- AÇILIŞ EKRANI (HARİTASIZ, 60 FPS) -->
   <div id="welcomeScreen">
     <canvas id="welcomeCanvas"></canvas>
     <div class="welcome-content">
@@ -355,7 +319,6 @@
     <div class="map-veil" id="mapVeil"></div>
     <div class="banner" id="banner"></div>
 
-    <!-- ANA MENÜ ONAY MODALI -->
     <div class="overlay-modal" id="confirmMenuModal">
       <div class="card" style="max-width:380px;text-align:center;">
         <h1>EMIN <span>MISIN?</span></h1>
@@ -367,7 +330,6 @@
       </div>
     </div>
 
-    <!-- 3D SENKRONİZE ROL ÇARKI -->
     <div class="overlay-modal" id="wheelModal">
       <div class="card" style="text-align:center;">
         <h1>ROLLER <span>DAGITILIYOR</span></h1>
@@ -377,7 +339,6 @@
       </div>
     </div>
 
-    <!-- MAÇ SONU ÖZET KARTI -->
     <div class="overlay-modal" id="endModal">
       <div class="card" style="text-align:center;">
         <h1 id="winnerTitle">MANHUNT <span>KAZANDI</span></h1>
@@ -388,7 +349,6 @@
       </div>
     </div>
 
-    <!-- SADELEŞTİRİLMİŞ OYUN İÇİ HUD -->
     <div class="hud" id="hud">
       <div class="hud-left">
         <div id="hudRoomLine">sunucu : 0</div>
@@ -411,14 +371,12 @@
       </div>
     </div>
 
-    <!-- HIZLI MESAJLAR -->
     <div class="quick-bar" id="quickBar">
       <button class="hud-btn" type="button" data-qmsg="Bekleyin">Bekleyin</button>
       <button class="hud-btn" type="button" data-qmsg="Konuma gelin">Konuma gelin</button>
       <button class="hud-btn" type="button" data-qmsg="Avci yakinda">Avci yakinda</button>
     </div>
 
-    <!-- GİRİŞ / HESAP -->
     <div class="screen hidden" id="authScreen">
       <div class="card">
         <h1>MAN<span>HUNT</span></h1>
@@ -452,7 +410,6 @@
       </div>
     </div>
 
-    <!-- BÜYÜK LOBİ TARZI SUNUCU MENÜSÜ -->
     <div class="screen hidden" id="lobbyScreen">
       <div class="card lobby-wide">
         <div class="lobby-topbar">
@@ -565,7 +522,7 @@
 
           <div class="summary-box" id="lobbyRulesBox">
             <div class="summary-title">SAHA KURALLARI</div>
-            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Guncel Sinir)</strong></div>
+            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Mavi Alan)</strong></div>
             <div class="summary-row"><span>Hedef Bolge</span><strong>15 dk Zorunlu</strong></div>
             <div class="summary-row"><span>Kapasite</span><strong id="sumCap">10 Oyuncu</strong></div>
             <div class="summary-row"><span>Rol Dagilimi</span><strong id="sumRoles">4 Manhunt / 6 Sivil</strong></div>
@@ -589,7 +546,6 @@
       </div>
     </div>
 
-    <!-- GELİŞMİŞ CANLI LOBİ -->
     <div class="screen hidden" id="roomLobbyScreen">
       <div class="card room-wide">
         <h1>CANLI <span>LOBI</span></h1>
@@ -612,7 +568,7 @@
           </div>
           <div class="summary-box">
             <div class="summary-title">TUR OZETI</div>
-            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Guncel Sinir)</strong></div>
+            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Mavi Alan)</strong></div>
             <div class="summary-row"><span>Hedef Bolge</span><strong>15 dk icinde varis</strong></div>
             <div class="summary-row"><span>Avans</span><strong id="roomHeadText">02:00</strong></div>
             <div class="summary-row"><span>Ebeleme</span><strong id="roomTagText">18 m</strong></div>
@@ -632,7 +588,6 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, set, get, update, remove, onValue, onDisconnect, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    /* 60 FPS HARİTASIZ AÇILIŞ */
     const welcomeScreen = document.getElementById("welcomeScreen");
     const welcomeCanvas = document.getElementById("welcomeCanvas");
     const wCtx = welcomeCanvas.getContext("2d");
@@ -671,7 +626,6 @@
       requestGps();
     });
 
-    /* ERİŞİM ANAHTARLARI (6 KEY DE HER ZAMAN GEÇERLİ) */
     const ROTATING_KEYS = ["yagız001", "efe002", "yagız003", "efe004", "efe005", "yagız006"];
     function normalizeKey(k) {
       return (k || "").trim().toLowerCase().replace(/ı/g, "i").replace(/İ/g, "i");
@@ -686,19 +640,21 @@
     const DEFAULT_ZONE_RADIUS_M = 180;
     const FINAL_ZONE_RADIUS_M = 140;
     const FINAL_ZONE_DURATION_MS = 15 * 60 * 1000;
-    const FALLBACK_COORDS = [41.0615, 28.902];
+    const FALLBACK_COORDS = [41.0598, 28.9005];
 
-    /* MAVİ ÇİZGİYE GÖRE GÜNCELLENMİŞ SINIR POLİGONU */
+    /* İŞARETLİ MAVİ ALAN SINIRI (Yıldırım - 50. Yıl - Kocatepe - Kartaltepe - Millet Bahçesi) */
     const PLAY_ZONE_POLYGON = [
-      [41.0558, 28.8878], // Batı - Otogar Bağlantı Yolu / Hal civarı
-      [41.0648, 28.8872], // Kuzeybatı - Yıldırım girişi
-      [41.0666, 28.8942], // Kuzey - Şehit Kamil Balkan / Millet Cd.
-      [41.0686, 28.9022], // Kuzeydoğu - Eski Edirne Asfaltı / Cengiz Topel
-      [41.0628, 28.9082], // Doğu üst - Bayrampaşa Millet Bahçesi kuzeyi
-      [41.0616, 28.9158], // Doğu - Rami Kışla Cd. hattı
-      [41.0546, 28.9122], // Güneydoğu - Muratpaşa / Tuna Cd. dönüşü
-      [41.0512, 28.9062], // Güney - Forum İstanbul / Kocatepe altı
-      [41.0522, 28.8962]  // Güneybatı - Bağlantı yolu altı
+      [41.0556, 28.8902],
+      [41.0618, 28.8908],
+      [41.0656, 28.8942],
+      [41.0674, 28.8998],
+      [41.0658, 28.9052],
+      [41.0620, 28.9062],
+      [41.0598, 28.9118],
+      [41.0568, 28.9148],
+      [41.0542, 28.9126],
+      [41.0532, 28.9054],
+      [41.0538, 28.8976]
     ];
 
     function isInsidePlayZone(lat, lng) {
@@ -733,7 +689,6 @@
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
-    /* HAFİF SES & TİTREŞİM */
     let audioCtx = null;
     function feedbackPulse(freq = 660, ms = 120, vib = [80]) {
       try {
@@ -749,7 +704,6 @@
       try { if (navigator.vibrate) navigator.vibrate(vib); } catch {}
     }
 
-    /* HARİTA + 3D + SINIR ÇİZGİSİ */
     const map = L.map("map", {
       zoomControl: false, preferCanvas: true, zoomAnimation: true, markerZoomAnimation: true, fadeAnimation: true
     }).setView(FALLBACK_COORDS, 15);
@@ -765,10 +719,8 @@
     osmLayer.addTo(map);
 
     L.polygon(PLAY_ZONE_POLYGON, {
-      color: "#ff1e42", weight: 3.5, dashArray: "10,6", fillColor: "#ff1e42", fillOpacity: 0.06, interactive: false
+      color: "#38bdf8", weight: 3.5, fillColor: "#38bdf8", fillOpacity: 0.08, interactive: false
     }).addTo(map);
-
-    let finalZoneCircle = null;
 
     const toggle3DBtn = document.getElementById("toggle3DBtn");
     toggle3DBtn.addEventListener("click", () => {
@@ -791,7 +743,6 @@
       }
     });
 
-    /* MOUSE REVEAL */
     const mapVeil = document.getElementById("mapVeil");
     let targetX = window.innerWidth * 0.5, targetY = window.innerHeight * 0.5, curX = targetX, curY = targetY, targetR = 0, curR = 0, pointerInside = false;
     window.addEventListener("pointermove", (e) => { targetX = e.clientX; targetY = e.clientY; pointerInside = true; targetR = 230; }, { passive: true });
@@ -808,7 +759,6 @@
     }
     requestAnimationFrame(tickMapReveal);
 
-    /* DURUM */
     let isRegisterMode = false, currentUserKey = null, currentNick = "", currentRoom = null;
     let myLatLng = null, bestAccuracy = Infinity, centeredOnce = false, outsideTicks = 0;
     let roomState = {}, roomUnsub = null, watchId = null, spinTimer = null, uiTimer = null;
@@ -979,7 +929,6 @@
     document.getElementById("retryGpsBtn").addEventListener("click", requestGps);
     document.getElementById("lobbyRetryGpsBtn").addEventListener("click", requestGps);
 
-    /* HIZLI MESAJLAR */
     document.querySelectorAll("[data-qmsg]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         if (!currentRoom || !currentUserKey) return;
@@ -989,7 +938,6 @@
       });
     });
 
-    /* AVCI RADAR PING */
     document.getElementById("radarPingBtn").addEventListener("click", async () => {
       if (!currentRoom || Date.now() < radarCooldownUntil) return;
       radarCooldownUntil = Date.now() + 45000;
@@ -998,7 +946,6 @@
       showBanner("Radar darbesi gonderildi");
     });
 
-    /* PROFİL & 3D İSTATİSTİK */
     function setLobbyTab(tab) {
       const isJoin = tab === "join", isCreate = tab === "create", isProfile = tab === "profile";
       document.getElementById("tabJoin").classList.toggle("active", isJoin);
@@ -1186,7 +1133,7 @@
         name: roomName, code, pin, hostId: currentUserKey, host: currentNick,
         maxPlayers, headStartSec, roundMin, zoneRadiusM, tagRadiusM,
         status: "lobby", headStartUntil: 0, spinId: 0, spinStartAt: 0, winner: null, roundId: "",
-        finalZone: { lat: 41.0615, lng: 28.902, radiusM: FINAL_ZONE_RADIUS_M, deadline: 0 },
+        finalZone: { lat: 41.0598, lng: 28.9005, radiusM: FINAL_ZONE_RADIUS_M, deadline: 0 },
         createdAt: Date.now()
       });
       await enterRoomLobby(code, pin);
@@ -1256,15 +1203,13 @@
       const headSec = roomState.meta?.headStartSec ?? 120;
       const now = Date.now();
       const spinEndAt = now + 3400;
-      const finalLat = 41.0575 + Math.random() * 0.008;
-      const finalLng = 28.8940 + Math.random() * 0.015;
       patch["meta/status"] = "spinning";
       patch["meta/spinId"] = (roomState.meta?.spinId || 0) + 1;
       patch["meta/spinStartAt"] = now;
       patch["meta/roundId"] = `${currentRoom}_${now}`;
       patch["meta/headStartUntil"] = spinEndAt + headSec * 1000;
       patch["meta/winner"] = null;
-      patch["meta/finalZone"] = { lat: finalLat, lng: finalLng, radiusM: FINAL_ZONE_RADIUS_M, deadline: spinEndAt + FINAL_ZONE_DURATION_MS };
+      patch["meta/finalZone"] = { lat: 41.0598, lng: 28.9005, radiusM: FINAL_ZONE_RADIUS_M, deadline: spinEndAt + FINAL_ZONE_DURATION_MS };
       await update(ref(db, `rooms/${currentRoom}`), patch);
       requestGps();
       clearTimeout(spinTimer);
@@ -1336,7 +1281,6 @@
       Object.values(ghostMarkers).forEach((g) => map.removeLayer(g)); ghostMarkers = {};
       Object.values(zoneCircles).forEach((z) => map.removeLayer(z)); zoneCircles = {};
       Object.values(lines).forEach((l) => map.removeLayer(l)); lines = {};
-      if (finalZoneCircle) { map.removeLayer(finalZoneCircle); finalZoneCircle = null; }
     }
 
     function getVisibilityMode(targetId, targetPlayer, myRole) {
@@ -1365,7 +1309,6 @@
       }
     }
 
-    /* 3D SENKRONİZE 60 FPS ÇARK */
     function draw3DWheel(angle, roleText) {
       const canvas = document.getElementById("wheel3DCanvas");
       if (!canvas) return;
@@ -1449,13 +1392,6 @@
     function renderMapLayers(players, myRole) {
       if (isZooming) { pendingRenderAfterZoom = true; return; }
       const zoneR = roomState.meta?.zoneRadiusM || DEFAULT_ZONE_RADIUS_M;
-
-      const fz = roomState.meta?.finalZone;
-      if (fz && typeof fz.lat === "number" && typeof fz.lng === "number") {
-        if (!finalZoneCircle) {
-          finalZoneCircle = L.circle([fz.lat, fz.lng], { radius: fz.radiusM || FINAL_ZONE_RADIUS_M, color: "#f59e0b", weight: 3, dashArray: "10,6", fillColor: "#f59e0b", fillOpacity: 0.12 }).addTo(map);
-        } else finalZoneCircle.setLatLng([fz.lat, fz.lng]).setRadius(fz.radiusM || FINAL_ZONE_RADIUS_M);
-      }
 
       Object.keys(markers).forEach((id) => {
         const p = players[id];
@@ -1571,7 +1507,6 @@
       }
     }
 
-    /* ZAMANLAYICI: AVANS + 15 DK HEDEF BÖLGE */
     uiTimer = setInterval(async () => {
       if (!currentRoom || roomState.meta?.status !== "playing") return;
       const now = Date.now();
