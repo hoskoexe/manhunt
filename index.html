@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>MANHUNT</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: rgba(15, 23, 42, 0.92);
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    html, body, #app, #map { width: 100%; height: 100%; margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; }
+    #map { position: fixed; inset: 0; z-index: 1; }
+    #fallbackMap {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      background:
+        radial-gradient(circle at center, rgba(56,189,248,0.12), transparent 60%),
+        repeating-linear-gradient(0deg, rgba(148,163,184,0.09) 0 1px, transparent 1px 40px),
+        repeating-linear-gradient(90deg, rgba(148,163,184,0.09) 0 1px, transparent 1px 40px),
+        #070b14;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+    .leaflet-control-attribution { display: none !important; }
+    .hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .pill {
+      pointer-events: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 13px;
+      backdrop-filter: blur(10px);
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(2, 6, 23, 0.85);
+      backdrop-filter: blur(10px);
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+    input, select, button {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      font-size: 15px;
+    }
+    input, select { background: rgba(2, 6, 23, 0.7); color: var(--text); }
+    button {
+      margin-top: 12px;
+      background: var(--accent);
+      color: #031525;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+    }
+    button.secondary { background: rgba(148, 163, 184, 0.18); color: var(--text); }
+    .row { display: flex; gap: 8px; }
+    .players { margin-top: 12px; font-size: 13px; color: var(--muted); }
+    .err { color: var(--danger); font-size: 13px; margin-top: 8px; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="map"></div>
+    <div id="fallbackMap">
+      <div class="card">
+        <strong>Taktik Harita Yedegi</strong>
+        <p id="fallbackText">Harita sunucusuna erişilemiyor; GPS koordinatları yine de canlı güncelleniyor.</p>
+      </div>
+    </div>
+
+    <div class="hud" id="hud" style="display:none;">
+      <div class="pill" id="roomBadge">ODA: -</div>
+      <div class="pill" id="timerBadge">AVANS: 02:00</div>
+      <button class="pill secondary" id="centerBtn" style="width:auto;margin:0;padding:8px 12px;">Konumum</button>
+    </div>
+
+    <div class="overlay" id="lobby">
+      <div class="card">
+        <h1>MANHUNT</h1>
+        <p>Oda kodu ile bağlan, konum izni ver. Avcı 2 dakika avans bekler.</p>
+        <label>İsim</label>
+        <input id="nameInput" placeholder="Örn: Efe" maxlength="20" />
+        <label>Oda Kodu</label>
+        <input id="roomInput" placeholder="Örn: BAYRAM1" maxlength="16" style="text-transform:uppercase;" />
+        <label>Rol</label>
+        <select id="roleInput">
+          <option value="runner">Kaçan</option>
+          <option value="hunter">Avcı</option>
+        </select>
+        <button id="joinBtn">Odaya Gir</button>
+        <button class="secondary" id="startBtn" style="display:none;">Oyunu Başlat (2 dk Avans)</button>
+        <div class="players" id="playersList"></div>
+        <div class="err" id="errBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCnX3G7PHg81KinmujtsQiLiKHHtxsXlso",
+      authDomain: "hosko-61bd2.firebaseapp.com",
+      databaseURL: "https://hosko-61bd2-default-rtdb.firebaseio.com",
+      projectId: "hosko-61bd2",
+      storageBucket: "hosko-61bd2.firebasestorage.app",
+      messagingSenderId: "590553857971",
+      appId: "1:590553857971:web:4ffc7fc049de0c81d955c6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const playerId = localStorage.getItem("mh_pid") || ("p_" + Math.random().toString(36).slice(2, 10));
+    localStorage.setItem("mh_pid", playerId);
+
+    const errBox = document.getElementById("errBox");
+    const lobby = document.getElementById("lobby");
+    const hud = document.getElementById("hud");
+    const roomBadge = document.getElementById("roomBadge");
+    const timerBadge = document.getElementById("timerBadge");
+    const playersList = document.getElementById("playersList");
+    const startBtn = document.getElementById("startBtn");
+
+    let map, markers = {}, myLatLng = null, currentRoom = null, currentRole = "runner", roomState = null;
+
+    function initMap() {
+      try {
+        map = L.map("map", { zoomControl: false }).setView([41.06, 28.9], 13);
+        const tiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 });
+        tiles.on("tileerror", () => {
+          document.getElementById("fallbackMap").style.display = "flex";
+        });
+        tiles.addTo(map);
+      } catch {
+        document.getElementById("fallbackMap").style.display = "flex";
+      }
+    }
+    initMap();
+
+    function setErr(msg) { errBox.textContent = msg || ""; }
+
+    document.getElementById("centerBtn").addEventListener("click", () => {
+      if (myLatLng && map) map.setView(myLatLng, 16);
+    });
+
+    document.getElementById("joinBtn").addEventListener("click", async () => {
+      const name = (document.getElementById("nameInput").value || "").trim() || "Oyuncu";
+      const room = (document.getElementById("roomInput").value || "").trim().toUpperCase();
+      currentRole = document.getElementById("roleInput").value;
+      if (!room) return setErr("Oda kodu gir.");
+      setErr("");
+
+      currentRoom = room;
+      roomBadge.textContent = "ODA: " + room;
+      startBtn.style.display = "block";
+
+      try {
+        await set(ref(db, `rooms/${room}/players/${playerId}`), {
+          name,
+          role: currentRole,
+          updatedAt: Date.now()
+        });
+        watchRoom(room);
+        startGPS(room);
+      } catch (e) {
+        setErr("Firebase yazma hatası: Realtime Database kurallarını kontrol et.");
+      }
+    });
+
+    startBtn.addEventListener("click", async () => {
+      if (!currentRoom) return;
+      const headStartUntil = Date.now() + 120_000; // 2 dakika avans
+      await update(ref(db, `rooms/${currentRoom}/meta`), {
+        startedAt: Date.now(),
+        headStartUntil
+      });
+      lobby.style.display = "none";
+      hud.style.display = "flex";
+    });
+
+    function startGPS(room) {
+      if (!navigator.geolocation) return setErr("Bu cihazda GPS yok.");
+      navigator.geolocation.watchPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          myLatLng = [lat, lng];
+          if (map && !map._loadedOnce) {
+            map.setView(myLatLng, 16);
+            map._loadedOnce = true;
+          }
+          await update(ref(db, `rooms/${room}/players/${playerId}`), {
+            lat, lng, updatedAt: Date.now()
+          });
+        },
+        () => setErr("Konum izni verilmedi veya GPS kapalı."),
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+      );
+    }
+
+    function watchRoom(room) {
+      onValue(ref(db, `rooms/${room}`), (snap) => {
+        const data = snap.val() || {};
+        roomState = data;
+        const players = data.players || {};
+        const list = Object.entries(players).map(([id, p]) => `${p.name} (${p.role === "hunter" ? "Avcı" : "Kaçan"})`);
+        playersList.textContent = "Odadakiler: " + (list.length ? list.join(", ") : "-");
+
+        if (data.meta?.headStartUntil && lobby.style.display !== "none") {
+          lobby.style.display = "none";
+          hud.style.display = "flex";
+        }
+
+        const now = Date.now();
+        const until = data.meta?.headStartUntil || 0;
+        const huntActive = until > 0 && now >= until;
+
+        if (!map) return;
+        Object.keys(markers).forEach((id) => {
+          if (!players[id]) {
+            map.removeLayer(markers[id]);
+            delete markers[id];
+          }
+        });
+
+        Object.entries(players).forEach(([id, p]) => {
+          if (typeof p.lat !== "number" || typeof p.lng !== "number") return;
+          const isSelf = id === playerId;
+          const hideRunnerFromHunter = currentRole === "hunter" && p.role === "runner" && !huntActive;
+          if (hideRunnerFromHunter) {
+            if (markers[id]) { map.removeLayer(markers[id]); delete markers[id]; }
+            return;
+          }
+          const color = p.role === "hunter" ? "#ef4444" : "#22c55e";
+          if (!markers[id]) {
+            markers[id] = L.circleMarker([p.lat, p.lng], {
+              radius: isSelf ? 10 : 8,
+              color: "#fff",
+              weight: 2,
+              fillColor: color,
+              fillOpacity: 0.95
+            }).addTo(map).bindTooltip(p.name || id, { permanent: true, direction: "top" });
+          } else {
+            markers[id].setLatLng([p.lat, p.lng]);
+          }
+        });
+      });
+    }
+
+    setInterval(() => {
+      const until = roomState?.meta?.headStartUntil || 0;
+      if (!until) {
+        timerBadge.textContent = "AVANS: 02:00";
+        return;
+      }
+      const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      if (left > 0) {
+        const m = String(Math.floor(left / 60)).padStart(2, "0");
+        const s = String(left % 60).padStart(2, "0");
+        timerBadge.textContent = `AVANS: ${m}:${s}`;
+      } else {
+        timerBadge.textContent = "AV AKTİF";
+      }
+    }, 500);
+  </script>
+</body>
+</html>
