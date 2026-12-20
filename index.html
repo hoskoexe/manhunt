@@ -24,24 +24,48 @@
       --ok: #22c55e;
     }
     * { box-sizing: border-box; }
-    html, body, #app, #map {
+    html, body, #app {
       width: 100%; height: 100%; margin: 0; padding: 0;
       background: var(--bg); color: var(--text);
       font-family: 'Outfit', system-ui, -apple-system, sans-serif; overflow: hidden;
     }
 
-    /* GECE MODU HARİTA */
+    /* HARİTA SAHNESİ (2D / 3D PERSPEKTİF + AKŞAM TEMASI) */
+    #mapStage {
+      position: fixed; inset: 0; z-index: 1; overflow: hidden;
+      background: #0b060a;
+      perspective: 1100px;
+    }
     #map {
-      position: fixed; inset: 0; z-index: 1; transform: translateZ(0);
-      filter: brightness(0.92) contrast(1.16) saturate(1.15) hue-rotate(-8deg);
+      width: 100%; height: 100%; margin: 0; padding: 0;
+      background: #0b060a;
+      transform: translateZ(0);
+      transform-origin: 50% 62%;
+      transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: transform;
+    }
+    body.map-3d #map {
+      transform: rotateX(48deg) scale(1.28) translateY(-6%) translateZ(0);
+    }
+    /* Anahtarsız OpenStreetMap karolarını şık akşam/gece temasına çevirir */
+    #map .leaflet-tile-pane {
+      filter: invert(0.94) hue-rotate(180deg) brightness(0.95) contrast(1.18) saturate(1.18);
+      will-change: transform;
+    }
+    #map.esri-mode .leaflet-tile-pane {
+      filter: brightness(0.72) contrast(1.18) saturate(1.05);
     }
     .leaflet-control-attribution { display: none !important; }
 
-    /* DALGALI YANIP SÖNEN CANLI KONUM TİKLERİ */
+    /* 3D MODUNDA İŞARETÇİLERİN DİK DURMASI */
     .pulse-wrap {
       position: relative; width: 44px; height: 44px;
       display: flex; align-items: center; justify-content: center;
       pointer-events: none; transform: translateZ(0);
+      transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    body.map-3d .pulse-wrap {
+      transform: rotateX(-48deg) translateY(-10px) translateZ(0);
     }
     .pulse-ring {
       position: absolute; width: 18px; height: 18px; border-radius: 50%;
@@ -63,7 +87,7 @@
       position: absolute; left: 50%; top: -18px; transform: translateX(-50%);
       white-space: nowrap; font-size: 11px; font-weight: 800; letter-spacing: 0.03em;
       padding: 2px 7px; border-radius: 999px;
-      background: rgba(14, 6, 10, 0.92); border: 1px solid rgba(255, 255, 255, 0.18); color: #fff;
+      background: rgba(14, 6, 10, 0.94); border: 1px solid rgba(255, 255, 255, 0.22); color: #fff;
     }
     @keyframes wavePulse {
       0% { transform: scale(0.75); opacity: 0.95; }
@@ -129,10 +153,15 @@
       pointer-events: auto; background: rgba(20, 8, 13, 0.92); backdrop-filter: blur(10px);
       border: 1px solid var(--border); border-radius: 999px; padding: 9px 14px; font-size: 13px; font-weight: 700; color: var(--text);
     }
+    .pill.active-3d {
+      border-color: rgba(255, 30, 66, 0.85);
+      background: rgba(225, 29, 72, 0.28);
+      color: #fff;
+    }
 
     .screen {
       position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px;
-      background: rgba(9, 4, 7, 0.24); overflow: auto;
+      background: rgba(9, 4, 7, 0.22); overflow: auto;
     }
     .screen.hidden { display: none; }
     .card {
@@ -147,34 +176,20 @@
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
       padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
-    .lobby-user-badge {
-      display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700;
-    }
+    .lobby-user-badge { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
     .lobby-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .lobby-grid {
-      display: grid; grid-template-columns: 1.35fr 0.95fr; gap: 18px; align-items: start;
-    }
+    .lobby-grid { display: grid; grid-template-columns: 1.35fr 0.95fr; gap: 18px; align-items: start; }
     @media (max-width: 780px) { .lobby-grid { grid-template-columns: 1fr; } }
     .summary-box {
       background: var(--input); border: 1px solid var(--border); border-radius: 16px; padding: 16px;
       display: flex; flex-direction: column; gap: 8px; font-size: 13px;
     }
-    .summary-title {
-      font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #fda4af; margin-bottom: 4px;
-    }
-    .summary-row {
-      display: flex; justify-content: space-between; gap: 8px; padding: 6px 0;
-      border-bottom: 1px solid rgba(255,255,255,0.06);
-    }
+    .summary-title { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #fda4af; margin-bottom: 4px; }
+    .summary-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
     .summary-row:last-child { border-bottom: 0; }
     .summary-row span { color: var(--muted); }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .recent-codes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .toggle-row {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-top: 10px; padding: 10px 12px; border-radius: 12px;
-      background: var(--input); border: 1px solid var(--border); font-size: 12px; font-weight: 700;
-    }
 
     .logo-box {
       width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 16px;
@@ -306,7 +321,7 @@
   </div>
 
   <div id="app">
-    <div id="map"></div>
+    <div id="mapStage"><div id="map"></div></div>
     <div class="map-veil" id="mapVeil"></div>
     <div class="banner" id="banner"></div>
 
@@ -335,12 +350,13 @@
 
     <!-- OYUN İÇİ HUD -->
     <div class="hud" id="hud">
-      <div style="display:flex;gap:8px;align-items:center;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <div class="pill" id="roomBadge">ODA • 0/10</div>
         <div class="pill" id="rolePill">ROL: -</div>
         <button class="pill" id="roomsModalBtn" type="button" style="cursor:pointer;">Odalar</button>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button class="pill" id="toggle3DBtn" type="button" style="cursor:pointer;">3D</button>
         <div class="pill" id="timerBadge">02:00</div>
         <button class="pill" id="centerBtn" type="button" style="cursor:pointer;">Konumum</button>
       </div>
@@ -357,7 +373,7 @@
       <div class="card">
         <div class="logo-box">⌖</div>
         <h1>MAN<span>HUNT</span></h1>
-        <div class="sub">Canlı Saha Oyunu • Gece Modu</div>
+        <div class="sub">Canlı Saha Oyunu • Akşam Modu</div>
 
         <label>ERİŞİM ANAHTARI (KEY)</label>
         <div class="field">
@@ -644,25 +660,38 @@
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
-    /* ===== GECE MODU HARİTA + ZOOM KİLİT KORUMASI ===== */
+    /* ===== ANAHTARSIZ AKŞAM TEMALI HARİTA + 3D GEÇİŞ + ZOOM KİLİT KORUMASI ===== */
     const map = L.map("map", {
       zoomControl: false,
       preferCanvas: true,
       zoomAnimation: true,
       markerZoomAnimation: true,
       fadeAnimation: true
-    }).setView([41.061, 28.899], 15);
+    }).setView([41.061, 28.899], 16);
 
-    const darkTiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-      maxZoom: 20, subdomains: "abcd", updateWhenIdle: false, keepBuffer: 4
+    const osmLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      updateWhenIdle: false,
+      keepBuffer: 4
     });
-    darkTiles.on("tileerror", () => {
+    osmLayer.on("tileerror", () => {
       if (!map._esriAdded) {
         map._esriAdded = true;
-        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 }).addTo(map);
+        document.getElementById("map").classList.add("esri-mode");
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 19, updateWhenIdle: false, keepBuffer: 4
+        }).addTo(map);
       }
     });
-    darkTiles.addTo(map);
+    osmLayer.addTo(map);
+
+    const toggle3DBtn = document.getElementById("toggle3DBtn");
+    toggle3DBtn.addEventListener("click", () => {
+      const enabled = document.body.classList.toggle("map-3d");
+      toggle3DBtn.classList.toggle("active-3d", enabled);
+      toggle3DBtn.textContent = enabled ? "3D AÇIK" : "3D";
+      setTimeout(() => map.invalidateSize(), 260);
+    });
 
     let isZooming = false, pendingRenderAfterZoom = false;
     map.on("zoomstart", () => { isZooming = true; });
@@ -962,7 +991,6 @@
       return roles;
     }
 
-    /* YENİ TUR BAŞLATIRKEN KONUMLARI KORU & TAZE GPS BAS */
     async function startWheelRound() {
       if (!currentRoom) return;
       tagLock.clear();
