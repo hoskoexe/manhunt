@@ -97,7 +97,7 @@
     #welcomeScreen {
       position: fixed; inset: 0; z-index: 100;
       display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(circle at 25% 20%, #2a0712 0%, #0b0509 58%, #050204 100%);
+      background: radial-gradient(circle at 25% 20%, #3d0919 0%, #14050c 55%, #050204 100%);
       overflow: hidden;
     }
     #welcomeScreen.hidden { display: none; }
@@ -124,8 +124,10 @@
       padding: 15px 46px; border: 0; border-radius: 999px;
       background: linear-gradient(135deg, #ff1e42, #9f1239); color: #fff;
       font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 800; letter-spacing: 0.1em;
-      cursor: pointer; box-shadow: 0 14px 36px rgba(225, 29, 72, 0.5);
+      cursor: pointer; box-shadow: 0 14px 36px rgba(225, 29, 72, 0.55);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
+    .welcome-btn:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 18px 42px rgba(255, 30, 66, 0.72); }
 
     .map-veil {
       position: fixed; inset: 0; z-index: 2; pointer-events: none;
@@ -150,6 +152,12 @@
       font-size: 13px; font-weight: 700; line-height: 1.45; max-width: 58vw;
     }
     .hud-meta { font-size: 11px; color: #fecdd3; margin-top: 3px; font-weight: 600; }
+    .hud-tag-oob {
+      display: none; margin-top: 5px; padding: 2px 8px; border-radius: 999px;
+      background: rgba(255, 30, 66, 0.22); border: 1px solid #ff1e42; color: #fda4af;
+      font-size: 11px; font-weight: 800; width: fit-content;
+    }
+    .hud-tag-oob.show { display: inline-block; }
     .hud-right { pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
     .hud-top-btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
     .hud-btn {
@@ -254,6 +262,7 @@
       padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
       background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border);
     }
+    .chip.ready { border-color: rgba(34, 197, 94, 0.85); color: #86efac; background: rgba(34, 197, 94, 0.14); }
     .chip.hunter { border-color: rgba(255, 30, 66, 0.8); color: #fda4af; }
     .chip.civil { border-color: rgba(34, 197, 94, 0.8); color: #86efac; }
     .status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--muted); }
@@ -262,6 +271,7 @@
     .dot.err { background: #ff1e42; }
     .err-text { color: #fda4af; font-size: 12px; margin-top: 8px; min-height: 16px; }
     .mini-btn { padding: 5px 9px; border-radius: 8px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); color: #fff5f7; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .mini-btn.active { border-color: #22c55e; color: #86efac; background: rgba(34, 197, 94, 0.16); }
 
     .profile-wrap { display: flex; flex-direction: column; gap: 12px; }
     .stats-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -310,7 +320,7 @@
     <div class="welcome-content">
       <h2 class="welcome-title">EFE ILE YAGIZIN OYUN DUNYASINA HOSGELDINIZ</h2>
       <div class="welcome-sub">bambik</div>
-      <button class="welcome-btn" id="enterAppBtn" type="button">Giris</button>
+      <button class="welcome-btn" id="enterAppBtn" type="button" onclick="window.__mhOpenAuth && window.__mhOpenAuth()">Giris</button>
     </div>
   </div>
 
@@ -354,10 +364,12 @@
         <div id="hudRoomLine">sunucu : 0</div>
         <div id="hudRoleLine">Rolun : -</div>
         <div class="hud-meta" id="hudTimerLine">Avans: - | Hedef: -</div>
+        <div class="hud-tag-oob" id="hudOutOfBoundsBadge">Sinir disi</div>
       </div>
 
       <div class="hud-right">
         <div class="hud-top-btns">
+          <button class="hud-btn" id="centerMeBtn" type="button">Ben</button>
           <button class="hud-btn" id="radarPingBtn" type="button" style="display:none;">Ping</button>
           <button class="hud-btn active" id="sideToggle" type="button">Sahadaki kullanicilar</button>
           <button class="hud-btn" id="backToLobbyBtn" type="button">Lobiye Don</button>
@@ -553,7 +565,11 @@
 
         <div class="room-code-bar">
           <div><span style="color:var(--muted);font-size:12px;">Oda Kodu:</span> <strong id="roomCodeText">-</strong></div>
-          <button class="mini-btn" id="copyRoomCodeBtn" type="button">Kodu Kopyala</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="chip" id="readyCountChip">Hazir: 0/0</span>
+            <button class="mini-btn" id="toggleReadyBtn" type="button">Hazirim</button>
+            <button class="mini-btn" id="copyRoomCodeBtn" type="button">Kodu Kopyala</button>
+          </div>
         </div>
 
         <div class="room-grid">
@@ -588,14 +604,15 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, set, get, update, remove, onValue, onDisconnect, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
+    /* 60 FPS PARLAYAN ARKA PLAN ANIMASYONU */
     const welcomeScreen = document.getElementById("welcomeScreen");
     const welcomeCanvas = document.getElementById("welcomeCanvas");
     const wCtx = welcomeCanvas.getContext("2d");
     let welcomeActive = true;
-    const particles = Array.from({ length: 48 }, () => ({
+    const particles = Array.from({ length: 58 }, () => ({
       x: Math.random(), y: Math.random(),
-      vx: (Math.random() - 0.5) * 0.0007, vy: (Math.random() - 0.5) * 0.0007,
-      r: 1.5 + Math.random() * 2.8, hue: Math.random() > 0.25 ? "255,30,66" : "253,164,175"
+      vx: (Math.random() - 0.5) * 0.0008, vy: (Math.random() - 0.5) * 0.0008,
+      r: 1.6 + Math.random() * 3.1, hue: Math.random() > 0.25 ? "255,30,66" : "244,114,182"
     }));
     function resizeWelcome() {
       welcomeCanvas.width = window.innerWidth * devicePixelRatio;
@@ -604,27 +621,56 @@
     }
     resizeWelcome();
     window.addEventListener("resize", resizeWelcome);
-    function drawWelcome() {
+    function drawWelcome(ts = 0) {
       if (!welcomeActive) return;
       const w = window.innerWidth, h = window.innerHeight;
       wCtx.clearRect(0, 0, w, h);
-      for (const p of particles) {
+
+      // Yumusak neon dalga halkalari
+      for (let i = 0; i < 3; i++) {
+        const phase = ((ts * 0.00025 + i * 0.33) % 1);
+        const rad = Math.max(w, h) * (0.14 + phase * 0.55);
+        wCtx.beginPath();
+        wCtx.arc(w * 0.5, h * 0.48, rad, 0, Math.PI * 2);
+        wCtx.strokeStyle = `rgba(255,30,66,${(1 - phase) * 0.16})`;
+        wCtx.lineWidth = 2;
+        wCtx.stroke();
+      }
+
+      // Baglanti cizgileri + parcaciklar
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
         p.x += p.vx; p.y += p.vy;
         if (p.x < 0 || p.x > 1) p.vx *= -1;
         if (p.y < 0 || p.y > 1) p.vy *= -1;
-        wCtx.beginPath(); wCtx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
-        wCtx.fillStyle = `rgba(${p.hue},0.72)`; wCtx.fill();
+        const px = p.x * w, py = p.y * h;
+        for (let j = i + 1; j < particles.length; j++) {
+          const q = particles[j];
+          const dx = q.x * w - px, dy = q.y * h - py;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 115) {
+            wCtx.beginPath();
+            wCtx.moveTo(px, py); wCtx.lineTo(q.x * w, q.y * h);
+            wCtx.strokeStyle = `rgba(255,30,66,${(1 - dist / 115) * 0.14})`;
+            wCtx.lineWidth = 1;
+            wCtx.stroke();
+          }
+        }
+        wCtx.beginPath(); wCtx.arc(px, py, p.r, 0, Math.PI * 2);
+        wCtx.fillStyle = `rgba(${p.hue},0.78)`; wCtx.fill();
       }
       requestAnimationFrame(drawWelcome);
     }
     requestAnimationFrame(drawWelcome);
 
-    document.getElementById("enterAppBtn").addEventListener("click", () => {
+    function openAuthScreen() {
       welcomeActive = false;
       welcomeScreen.classList.add("hidden");
       document.getElementById("authScreen").classList.remove("hidden");
       requestGps();
-    });
+    }
+    window.__mhOpenAuth = openAuthScreen;
+    document.getElementById("enterAppBtn").addEventListener("click", openAuthScreen);
 
     const ROTATING_KEYS = ["yagız001", "efe002", "yagız003", "efe004", "efe005", "yagız006"];
     function normalizeKey(k) {
@@ -642,19 +688,18 @@
     const FINAL_ZONE_DURATION_MS = 15 * 60 * 1000;
     const FALLBACK_COORDS = [41.0598, 28.9022];
 
-    /* YENİ SINIR: GÖRSELDEKİ PEMBE KAPALI ALAN */
     const PLAY_ZONE_POLYGON = [
-      [41.0582, 28.8942], // 50. Yıl Cd. batı dönüşü
-      [41.0604, 28.8958], // 67. Sokak / Eren Sokak kuzeybatı
-      [41.0622, 28.8998], // Bosna Sokak / Eski Edirne Asfaltı üstü
-      [41.0630, 28.9035], // Eski Edirne Asfaltı kuzeydoğu
-      [41.0616, 28.9078], // Millet Bahçesi kuzeydoğu
-      [41.0590, 28.9126], // Doğudaki pembe uç
-      [41.0566, 28.9102], // Güneydoğu dönüşü
-      [41.0546, 28.9052], // Kartaltepe / Kocatepe güneyi
-      [41.0542, 28.9016], // Kocatepe alt kavis
-      [41.0562, 28.8982]  // 50. Yıl Cd. güneybatı
-    ];[cite: 6]
+      [41.0582, 28.8942],
+      [41.0604, 28.8958],
+      [41.0622, 28.8998],
+      [41.0630, 28.9035],
+      [41.0616, 28.9078],
+      [41.0590, 28.9126],
+      [41.0566, 28.9102],
+      [41.0546, 28.9052],
+      [41.0542, 28.9016],
+      [41.0562, 28.8982]
+    ];
 
     function isInsidePlayZone(lat, lng) {
       let inside = false;
@@ -719,7 +764,7 @@
 
     L.polygon(PLAY_ZONE_POLYGON, {
       color: "#f472b6", weight: 3.5, fillColor: "#f472b6", fillOpacity: 0.10, interactive: false
-    }).addTo(map);[cite: 6]
+    }).addTo(map);
 
     const toggle3DBtn = document.getElementById("toggle3DBtn");
     toggle3DBtn.addEventListener("click", () => {
@@ -730,6 +775,12 @@
         map.invalidateSize();
         if (currentRoom && roomState.players) renderMapLayers(roomState.players, roomState.players?.[currentUserKey]?.role);
       }, 260);
+    });
+
+    document.getElementById("centerMeBtn").addEventListener("click", () => {
+      const coords = getActiveCoords();
+      map.setView(coords, 17);
+      showBanner("Konumun merkezlendi");
     });
 
     let isZooming = false, pendingRenderAfterZoom = false;
@@ -759,11 +810,11 @@
     requestAnimationFrame(tickMapReveal);
 
     let isRegisterMode = false, currentUserKey = null, currentNick = "", currentRoom = null;
-    let myLatLng = null, bestAccuracy = Infinity, centeredOnce = false, outsideTicks = 0;
-    let roomState = {}, roomUnsub = null, watchId = null, spinTimer = null, uiTimer = null;
+    let myLatLng = null, bestAccuracy = Infinity, centeredOnce = false, outsideTicks = 0, myOutOfBounds = false;
+    let roomState = {}, roomUnsub = null, watchId = null, spinTimer = null, uiTimer = null, lastBgGpsRefresh = 0;
     let markers = {}, ghostMarkers = {}, zoneCircles = {}, lines = {};
     let myTagged = false, wheelPlayedSpin = 0, wheelRAF = null, tagLock = new Set(), selectedPlayerId = null;
-    let lastQuickMsgId = 0, lastRadarPingId = 0, radarCooldownUntil = 0, headStartAnnounced = false;
+    let lastQuickMsgId = 0, lastRadarPingId = 0, radarCooldownUntil = 0, headStartAnnounced = false, finalZoneWarned = false;
     let myStats = { matches: 0, wins: 0, losses: 0, tags: 0, lastRecordedRoundId: "" };
     let chartTiltX = 0.22;
 
@@ -895,7 +946,9 @@
       setGpsState("ok", `GPS (+-${Math.round(acc)}m)`);
 
       if (currentRoom && currentUserKey) {
-        const patch = { lat, lng, accuracy: acc, online: true, updatedAt: Date.now() };
+        const inside = isInsidePlayZone(lat, lng);
+        myOutOfBounds = !inside;
+        const patch = { lat, lng, accuracy: acc, online: true, outOfBounds: !inside, updatedAt: Date.now() };
         if (prev && (prev[0] !== lat || prev[1] !== lng)) {
           patch.ghostLat = prev[0]; patch.ghostLng = prev[1];
         }
@@ -903,7 +956,6 @@
 
         if (roomState.meta?.status === "playing" && !myTagged) {
           const edgeDist = distToPolygonEdgeM(lat, lng);
-          const inside = isInsidePlayZone(lat, lng);
           edgeWarn.classList.toggle("danger", !inside || edgeDist <= 50);
           if (!inside) {
             outsideTicks += 1;
@@ -923,10 +975,31 @@
       }
     }
 
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) requestGps(); });
+    document.addEventListener("visibilitychange", async () => {
+      if (document.hidden) return;
+      const now = Date.now();
+      if (currentRoom && currentUserKey && myLatLng) {
+        const prevUpdated = roomState.players?.[currentUserKey]?.updatedAt || 0;
+        if (now - prevUpdated > 25000) {
+          await update(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`), { online: true, updatedAt: now });
+          showBanner("GPS eski uyarisi yenilendi");
+        }
+      }
+      if (now - lastBgGpsRefresh > 25000) {
+        lastBgGpsRefresh = now;
+        requestGps();
+      }
+    });
     window.addEventListener("focus", requestGps);
     document.getElementById("retryGpsBtn").addEventListener("click", requestGps);
     document.getElementById("lobbyRetryGpsBtn").addEventListener("click", requestGps);
+
+    /* ODA İÇİ HAZIRIM DURUMU */
+    document.getElementById("toggleReadyBtn").addEventListener("click", async () => {
+      if (!currentRoom || !currentUserKey) return;
+      const nextReady = !Boolean(roomState.players?.[currentUserKey]?.ready);
+      await update(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`), { ready: nextReady });
+    });
 
     document.querySelectorAll("[data-qmsg]").forEach((btn) => {
       btn.addEventListener("click", async () => {
@@ -1155,7 +1228,7 @@
         const players = curr || {};
         if (!players[currentUserKey] && Object.keys(players).length >= maxP) return;
         players[currentUserKey] = {
-          ...(players[currentUserKey] || {}), nick: currentNick, online: true, updatedAt: Date.now(),
+          ...(players[currentUserKey] || {}), nick: currentNick, online: true, ready: Boolean(players[currentUserKey]?.ready), updatedAt: Date.now(),
           lat: players[currentUserKey]?.lat ?? coords[0],
           lng: players[currentUserKey]?.lng ?? coords[1],
           accuracy: bestAccuracy === Infinity ? 40 : bestAccuracy
@@ -1182,7 +1255,7 @@
 
     async function startWheelRound() {
       if (!currentRoom) return;
-      tagLock.clear(); outsideTicks = 0; headStartAnnounced = false;
+      tagLock.clear(); outsideTicks = 0; headStartAnnounced = false; finalZoneWarned = false;
       const players = roomState.players || {}, ids = Object.keys(players);
       if (ids.length < 2) return (document.getElementById("roomLobbyErr").textContent = "En az 2 oyuncu gerekli.");
       const roles = assignRoles(ids);
@@ -1219,7 +1292,7 @@
 
     async function returnToRoomLobby() {
       if (!currentRoom) return;
-      myTagged = false; tagLock.clear(); outsideTicks = 0; selectedPlayerId = null;
+      myTagged = false; myOutOfBounds = false; tagLock.clear(); outsideTicks = 0; selectedPlayerId = null; finalZoneWarned = false;
       edgeWarn.classList.remove("danger");
       const coords = getActiveCoords();
       if (currentUserKey) {
@@ -1374,9 +1447,9 @@
       if (!currentRoom || !currentUserKey || roomState.meta?.status !== "playing" || isHeadStartActive()) return;
       const tagR = roomState.meta?.tagRadiusM || DEFAULT_TAG_RADIUS_M;
       const me = players[currentUserKey];
-      if (!me || me.role !== "manhunt" || me.tagged || typeof me.lat !== "number" || typeof me.lng !== "number") return;
+      if (!me || me.role !== "manhunt" || me.tagged || me.outOfBounds || typeof me.lat !== "number" || typeof me.lng !== "number") return;
       for (const [id, p] of Object.entries(players)) {
-        if (id === currentUserKey || p.role === "manhunt" || p.tagged || tagLock.has(id)) continue;
+        if (id === currentUserKey || p.role === "manhunt" || p.tagged || p.outOfBounds || tagLock.has(id)) continue;
         if (typeof p.lat !== "number" || typeof p.lng !== "number") continue;
         if (distMeters([me.lat, me.lng], [p.lat, p.lng]) <= tagR) {
           tagLock.add(id);
@@ -1441,12 +1514,14 @@
     function renderHudAndList() {
       const players = roomState.players || {}, entries = Object.entries(players);
       const roomName = roomState.meta?.name || currentRoom || "sunucu";
-      const myRole = players[currentUserKey]?.role;
+      const myPlayer = players[currentUserKey];
+      const myRole = myPlayer?.role;
       const headActive = isHeadStartActive();
       const now = Date.now();
 
       document.getElementById("hudRoomLine").textContent = `${roomName} : ${entries.length}`;
       document.getElementById("hudRoleLine").textContent = `Rolun : ${myRole === "manhunt" ? "Manhunt" : (myRole === "sivil" ? "Sivil" : "-")}`;
+      document.getElementById("hudOutOfBoundsBadge").classList.toggle("show", Boolean(myPlayer?.outOfBounds || myOutOfBounds));
       document.getElementById("radarPingBtn").style.display = myRole === "manhunt" ? "inline-block" : "none";
       document.getElementById("radarPingBtn").disabled = now < radarCooldownUntil;
 
@@ -1455,10 +1530,10 @@
       entries.forEach(([id, p]) => {
         if (id === currentUserKey) return;
         const targetIsCivil = p.role !== "manhunt";
-        const stale = !p.updatedAt || (now - p.updatedAt > 20000);
+        const stale = !p.updatedAt || (now - p.updatedAt > 25000);
         const card = document.createElement("div");
         card.className = "player-card" + (p.tagged ? " tagged" : "");
-        card.innerHTML = `<div><strong>${p.nick || id}</strong>${p.tagged ? " (Elendi)" : ""}</div>`
+        card.innerHTML = `<div><strong>${p.nick || id}</strong>${p.tagged ? " (Elendi)" : (p.outOfBounds ? " (Sinir disi)" : "")}</div>`
           + `<div class="player-sub">${p.online === false ? "Baglanti koptu" : (stale ? "GPS eski" : "Aktif")}</div>`;
 
         if (selectedPlayerId === id && !p.tagged) {
@@ -1476,12 +1551,14 @@
               bLoc.onclick = (e) => { e.stopPropagation(); map.setView([p.lat, p.lng], 17); };
               actions.appendChild(bLoc);
             }
+            const lockedByOob = Boolean(p.outOfBounds);
             const bTag = document.createElement("button");
-            bTag.className = "action-btn ebe"; bTag.type = "button"; bTag.textContent = headActive ? "Avans" : "Ebele";
-            bTag.disabled = headActive;
+            bTag.className = "action-btn ebe"; bTag.type = "button";
+            bTag.textContent = headActive ? "Avans" : (lockedByOob ? "Sinir disi" : "Ebele");
+            bTag.disabled = headActive || lockedByOob;
             bTag.onclick = async (e) => {
               e.stopPropagation();
-              if (isHeadStartActive()) return;
+              if (isHeadStartActive() || p.outOfBounds) return;
               await update(ref(db, `rooms/${currentRoom}/players/${id}`), { tagged: true, elimReason: `${currentNick} ebeledi` });
               await incrementMyTagStat();
               feedbackPulse(800, 150, [120]);
@@ -1512,13 +1589,20 @@
       const headUntil = roomState.meta?.headStartUntil || 0;
       const fz = roomState.meta?.finalZone;
       const headTxt = headUntil > now ? fmtMMSS(headUntil - now) : "Bitti";
-      const fzTxt = fz?.deadline > now ? fmtMMSS(fz.deadline - now) : "Sure doldu";
+      const remainingFz = fz?.deadline ? (fz.deadline - now) : 0;
+      const fzTxt = remainingFz > 0 ? fmtMMSS(remainingFz) : "Sure doldu";
       document.getElementById("hudTimerLine").textContent = `Avans: ${headTxt} | Hedef: ${fzTxt}`;
 
       if (!headStartAnnounced && headUntil > 0 && now >= headUntil) {
         headStartAnnounced = true;
         feedbackPulse(920, 200, [100, 60, 100]);
         showBanner("Avans bitti! Av basladi");
+      }
+
+      if (!finalZoneWarned && remainingFz > 0 && remainingFz <= 30000) {
+        finalZoneWarned = true;
+        feedbackPulse(1040, 240, [140]);
+        showBanner("Hedef bolge icin son 30 saniye!");
       }
 
       if (fz?.deadline && now >= fz.deadline && !myTagged && myLatLng) {
@@ -1542,6 +1626,7 @@
         const maxP = roomState.meta?.maxPlayers || DEFAULT_MAX_PLAYERS;
         if (currentUserKey && !players[currentUserKey]) { currentRoom = null; clearMapLayers(); openLobbyMenu(); return; }
         myTagged = Boolean(players[currentUserKey]?.tagged);
+        myOutOfBounds = Boolean(players[currentUserKey]?.outOfBounds);
         const myRole = players[currentUserKey]?.role;
 
         const qm = roomState.meta?.quickMsg;
@@ -1560,16 +1645,24 @@
           roomLobbyScreen.classList.remove("hidden");
           const roomName = roomState.meta?.name || code;
           const headSec = roomState.meta?.headStartSec ?? 120;
-          document.getElementById("roomLobbyTitle").textContent = `${roomName} - ${Object.keys(players).length}/${maxP}`;
+          const entries = Object.entries(players);
+          const readyCount = entries.filter(([, p]) => p.ready).length;
+          const myReady = Boolean(players[currentUserKey]?.ready);
+          document.getElementById("roomLobbyTitle").textContent = `${roomName} - ${entries.length}/${maxP}`;
           document.getElementById("roomCodeText").textContent = code;
+          document.getElementById("readyCountChip").textContent = `Hazir: ${readyCount}/${entries.length}`;
+          const readyBtn = document.getElementById("toggleReadyBtn");
+          readyBtn.classList.toggle("active", myReady);
+          readyBtn.textContent = myReady ? "Hazirim (Aktif)" : "Hazirim";
           document.getElementById("roomHeadText").textContent = fmtMMSS(headSec * 1000);
           document.getElementById("roomTagText").textContent = `${roomState.meta?.tagRadiusM || DEFAULT_TAG_RADIUS_M} m`;
           document.getElementById("roomPinText").textContent = roomState.meta?.pin ? "PIN Korumali" : "Acik";
 
           const chips = document.getElementById("roomLobbyPlayers"); chips.innerHTML = "";
-          Object.entries(players).forEach(([id, p]) => {
-            const c = document.createElement("span"); c.className = "chip";
-            c.textContent = `${p.nick}${id === roomState.meta?.hostId ? " (SAHIP)" : ""}${p.online === false ? " (Dustu)" : ""}`;
+          entries.forEach(([id, p]) => {
+            const c = document.createElement("span");
+            c.className = "chip" + (p.ready ? " ready" : "");
+            c.textContent = `${p.nick}${id === roomState.meta?.hostId ? " (SAHIP)" : ""}${p.ready ? " - HAZIR" : ""}${p.online === false ? " (Dustu)" : ""}`;
             chips.appendChild(c);
           });
           return;
