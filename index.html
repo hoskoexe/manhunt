@@ -2102,6 +2102,119 @@ const accuracy = coords?.accuracy;
   restartCleanGps();
 })();
 
+    // 10 KİŞİ SAĞLAMLIK BLOĞU (Arayüze dokunmaz)
+(() => {
+  if (typeof db === "undefined" || typeof ref !== "function" || typeof update !== "function" || typeof remove !== "function" || typeof get !== "function") return;
+
+  const STALE_PLAYER_MS = 90000;
+  let lastMetaWriteMs = 0;
+  let renderQueued = false;
+
+  function scheduleSafeRender() {
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(() => {
+      renderQueued = false;
+      if (typeof isZooming !== "undefined") isZooming = false;
+      if (typeof roomState !== "undefined" && roomState && roomState.players) {
+        const uid = (typeof currentUserKey !== "undefined") ? currentUserKey : null;
+        const role = uid ? roomState.players[uid]?.role : undefined;
+        if (typeof renderMapLayers === "function") renderMapLayers(roomState.players, role);
+        if (typeof renderHudAndList === "function") renderHudAndList();
+      }
+    });
+  }
+
+  // Bayat/kopuk oyuncuları oylama ve oda-boş kontrolünden düşür
+  async function cleanupRoomLifecycle(code) {
+    if (!code) return;
+    const now = Date.now();
+    try {
+      const snap = await get(ref(db, `rooms/${code}/players`));
+      if (!snap.exists()) {
+        await remove(ref(db, `rooms/${code}`));
+        return;
+      }
+      const players = snap.val() || {};
+      const ids = Object.keys(players);
+      const aliveIds = [];
+      const removePatches = {};
+
+      for (const id of ids) {
+        const p = players[id] || {};
+        const lastSeen = Number(p.updatedAt || p.ts || 0);
+        const isDead = p.online === false && (!lastSeen || now - lastSeen > 15000);
+        const isExpired = lastSeen > 0 && (now - lastSeen > STALE_PLAYER_MS);
+        if (isDead || isExpired) {
+          removePatches[`rooms/${code}/players/${id}`] = null;
+        } else {
+          aliveIds.push(id);
+        }
+      }
+
+      if (Object.keys(removePatches).length > 0) {
+        await update(ref(db), removePatches);
+      }
+
+      if (aliveIds.length === 0) {
+        await remove(ref(db, `rooms/${code}`));
+      }
+    } catch (_) {}
+  }
+
+  // 10 kişilik odada oylama ve boş oda temizliğini periyodik dengele
+  setInterval(() => {
+    const code = (typeof currentRoom !== "undefined") ? currentRoom : null;
+    if (!code) return;
+    const now = Date.now();
+    if (now - lastMetaWriteMs < 4000) return;
+    lastMetaWriteMs = now;
+    cleanupRoomLifecycle(code);
+  }, 5000);
+
+  // Kendi çıkışında tek seferde oyuncu kaydını silip oda boşsa kaldır
+  async function hardLeaveCurrentRoom() {
+    const code = (typeof currentRoom !== "undefined") ? currentRoom : null;
+    const uid = (typeof currentUserKey !== "undefined") ? currentUserKey : null;
+    if (!code || !uid) return;
+    try {
+      await remove(ref(db, `rooms/${code}/players/${uid}`));
+      await cleanupRoomLifecycle(code);
+    } catch (_) {}
+  }
+
+  window.addEventListener("beforeunload", () => {
+    const code = (typeof currentRoom !== "undefined") ? currentRoom : null;
+    const uid = (typeof currentUserKey !== "undefined") ? currentUserKey : null;
+    if (!code || !uid) return;
+    remove(ref(db, `rooms/${code}/players/${uid}`)).catch(() => {});
+  });
+
+  const leaveBtn = document.getElementById("leaveRoomLobbyBtn");
+  if (leaveBtn) leaveBtn.addEventListener("click", () => { setTimeout(hardLeaveCurrentRoom, 150); });
+
+  const yesMenuBtn = document.getElementById("confirmMenuYesBtn");
+  if (yesMenuBtn) yesMenuBtn.addEventListener("click", () => { setTimeout(hardLeaveCurrentRoom, 150); });
+
+  // GPS gelince senkron render kuyruğuna al
+  const origGeoloc = navigator.geolocation;
+  if (origGeoloc && !origGeoloc.__mhWrapped) {
+    const origWatch = origGeoloc.watchPosition.bind(origGeoloc);
+    origGeoloc.watchPosition = function (ok, err, opts) {
+      return origWatch(
+        (pos) => {
+          try { if (typeof ok === "function") ok(pos); } catch (_) {}
+          scheduleSafeRender();
+        },
+        err,
+        opts
+      );
+    };
+    origGeoloc.__mhWrapped = true;
+  }
+})();
+
+
   </script>
 </body>
 </html>
