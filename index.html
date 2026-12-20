@@ -163,8 +163,15 @@
       background: rgba(18, 9, 14, 0.94); color: #fff5f7; border: 1px solid var(--border);
       border-radius: 12px; padding: 8px 11px; font-size: 12px; font-weight: 800; cursor: pointer;
     }
-    .hud-btn.active { border-color: #ff1e42; background: rgba(225, 29, 72, 0.25); }
+    .hud-btn.active { border-color: #38bdf8; background: rgba(56, 189, 248, 0.25); }
     .hud-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .draw-bar {
+      position: fixed; left: 50%; bottom: 62px; transform: translateX(-50%); z-index: 15;
+      display: none; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center;
+      background: rgba(18, 9, 14, 0.95); border: 1px solid #38bdf8; border-radius: 999px; padding: 6px 10px;
+    }
+    .draw-bar.show { display: flex; }
 
     .quick-bar {
       position: fixed; left: 14px; bottom: 14px; z-index: 12;
@@ -328,6 +335,15 @@
     <div class="map-veil" id="mapVeil"></div>
     <div class="banner" id="banner"></div>
 
+    <div class="draw-bar" id="drawBar">
+      <span style="font-size:11px;font-weight:800;color:#7dd3fc;">Kose tikla:</span>
+      <span class="chip" id="drawCountChip">0</span>
+      <button class="mini-btn" id="drawUndoBtn" type="button">Geri Al</button>
+      <button class="mini-btn" id="drawClearBtn" type="button">Sifirla</button>
+      <button class="mini-btn active" id="drawSaveBtn" type="button">Kaydet</button>
+      <button class="mini-btn" id="drawCancelBtn" type="button">Iptal</button>
+    </div>
+
     <div class="overlay-modal" id="confirmMenuModal">
       <div class="card" style="max-width:380px;text-align:center;">
         <h1>EMIN <span>MISIN?</span></h1>
@@ -368,6 +384,7 @@
 
       <div class="hud-right">
         <div class="hud-top-btns">
+          <button class="hud-btn" id="drawZoneBtn" type="button">Sinir Ciz</button>
           <button class="hud-btn" id="centerMeBtn" type="button">Ben</button>
           <button class="hud-btn" id="radarPingBtn" type="button" style="display:none;">Ping</button>
           <button class="hud-btn active" id="sideToggle" type="button">Sahadaki kullanicilar</button>
@@ -687,19 +704,24 @@
     const DEFAULT_ZONE_RADIUS_M = 180;
     const FINAL_ZONE_RADIUS_M = 140;
     const FINAL_ZONE_DURATION_MS = 15 * 60 * 1000;
-    const FALLBACK_COORDS = [41.0592, 28.9020];
+    const FALLBACK_COORDS = [41.0604, 28.9022];
 
-    /* DAR MAVİ ALAN (67. Sokak - Ürgüplü - Eski Edirne Asfaltı - Kartaltepe) */
-    const PLAY_ZONE_POLYGON = [
-      [41.0604, 28.8962],
-      [41.0616, 28.8998],
-      [41.0622, 28.9036],
-      [41.0604, 28.9078],
-      [41.0586, 28.9082],
-      [41.0574, 28.9044],
-      [41.0576, 28.9006],
-      [41.0589, 28.8976]
+    const DEFAULT_PLAY_ZONE = [
+      [41.0604, 28.8958],
+      [41.0628, 28.9012],
+      [41.0616, 28.9068],
+      [41.0596, 28.9084],
+      [41.0580, 28.9032],
+      [41.0586, 28.8972]
     ];
+
+    let PLAY_ZONE_POLYGON = (() => {
+      try {
+        const s = JSON.parse(localStorage.getItem("mh_custom_zone") || "null");
+        if (Array.isArray(s) && s.length >= 3) return s;
+      } catch {}
+      return DEFAULT_PLAY_ZONE;
+    })();
 
     function isInsidePlayZone(lat, lng) {
       let inside = false;
@@ -760,9 +782,73 @@
     });
     osmLayer.addTo(map);
 
-    L.polygon(PLAY_ZONE_POLYGON, {
+    let playZoneLayer = L.polygon(PLAY_ZONE_POLYGON, {
       color: "#38bdf8", weight: 3.5, fillColor: "#38bdf8", fillOpacity: 0.10, interactive: false
     }).addTo(map);
+
+    function setPlayZone(pts) {
+      if (!Array.isArray(pts) || pts.length < 3) return;
+      PLAY_ZONE_POLYGON = pts;
+      playZoneLayer.setLatLngs(PLAY_ZONE_POLYGON);
+    }
+
+    /* CANLI SINIR ÇİZME MODU (Birebir Haritadan) */
+    let drawingMode = false, drawPts = [], drawPreview = null, drawDots = [];
+    const drawBar = document.getElementById("drawBar");
+    const drawZoneBtn = document.getElementById("drawZoneBtn");
+    const drawCountChip = document.getElementById("drawCountChip");
+
+    function clearDrawTemp() {
+      if (drawPreview) { map.removeLayer(drawPreview); drawPreview = null; }
+      drawDots.forEach((d) => map.removeLayer(d)); drawDots = [];
+    }
+    function refreshDrawPreview() {
+      clearDrawTemp();
+      drawCountChip.textContent = String(drawPts.length);
+      if (drawPts.length >= 2) {
+        drawPreview = L.polygon(drawPts, { color: "#facc15", weight: 3, dashArray: "6,6", fillColor: "#facc15", fillOpacity: 0.12 }).addTo(map);
+      }
+      drawPts.forEach((pt) => {
+        drawDots.push(L.circleMarker(pt, { radius: 5, color: "#fff", fillColor: "#38bdf8", fillOpacity: 1, weight: 2 }).addTo(map));
+      });
+    }
+    function stopDrawing() {
+      drawingMode = false;
+      drawZoneBtn.classList.remove("active");
+      drawBar.classList.remove("show");
+      drawPts = [];
+      clearDrawTemp();
+    }
+
+    drawZoneBtn.addEventListener("click", () => {
+      if (drawingMode) { stopDrawing(); return; }
+      drawingMode = true;
+      drawPts = [];
+      drawZoneBtn.classList.add("active");
+      drawBar.classList.add("show");
+      refreshDrawPreview();
+      showBanner("Haritada mavi sinirin koselerine sirayla tikla");
+    });
+
+    map.on("click", (e) => {
+      if (!drawingMode) return;
+      drawPts.push([+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)]);
+      refreshDrawPreview();
+    });
+
+    document.getElementById("drawUndoBtn").addEventListener("click", () => { drawPts.pop(); refreshDrawPreview(); });
+    document.getElementById("drawClearBtn").addEventListener("click", () => { drawPts = []; refreshDrawPreview(); });
+    document.getElementById("drawCancelBtn").addEventListener("click", stopDrawing);
+    document.getElementById("drawSaveBtn").addEventListener("click", async () => {
+      if (drawPts.length < 3) return showBanner("En az 3 kose tikla");
+      setPlayZone(drawPts);
+      localStorage.setItem("mh_custom_zone", JSON.stringify(drawPts));
+      if (currentRoom) {
+        await update(ref(db, `rooms/${currentRoom}/meta`), { playZone: drawPts });
+      }
+      showBanner(`Yeni sinir kaydedildi (${drawPts.length} kose)`);
+      stopDrawing();
+    });
 
     const toggle3DBtn = document.getElementById("toggle3DBtn");
     toggle3DBtn.addEventListener("click", () => {
@@ -1203,7 +1289,8 @@
         name: roomName, code, pin, hostId: currentUserKey, host: currentNick,
         maxPlayers, headStartSec, roundMin, zoneRadiusM, tagRadiusM,
         status: "lobby", headStartUntil: 0, spinId: 0, spinStartAt: 0, winner: null, roundId: "",
-        finalZone: { lat: 41.0592, lng: 28.9020, radiusM: FINAL_ZONE_RADIUS_M, deadline: 0 },
+        playZone: PLAY_ZONE_POLYGON,
+        finalZone: { lat: 41.0604, lng: 28.9022, radiusM: FINAL_ZONE_RADIUS_M, deadline: 0 },
         createdAt: Date.now()
       });
       await enterRoomLobby(code, pin);
@@ -1220,6 +1307,7 @@
       if (!metaSnap.exists()) return false;
       const meta = metaSnap.val();
       if (meta.pin && meta.pin !== pinInput) return false;
+      if (Array.isArray(meta.playZone) && meta.playZone.length >= 3) setPlayZone(meta.playZone);
       const maxP = meta.maxPlayers || DEFAULT_MAX_PLAYERS;
       const coords = getActiveCoords();
       const tx = await runTransaction(ref(db, `rooms/${code}/players`), (curr) => {
@@ -1280,7 +1368,7 @@
       patch["meta/roundId"] = `${currentRoom}_${now}`;
       patch["meta/headStartUntil"] = spinEndAt + headSec * 1000;
       patch["meta/winner"] = null;
-      patch["meta/finalZone"] = { lat: 41.0592, lng: 28.9020, radiusM: FINAL_ZONE_RADIUS_M, deadline: spinEndAt + FINAL_ZONE_DURATION_MS };
+      patch["meta/finalZone"] = { lat: 41.0604, lng: 28.9022, radiusM: FINAL_ZONE_RADIUS_M, deadline: spinEndAt + FINAL_ZONE_DURATION_MS };
       await update(ref(db, `rooms/${currentRoom}`), patch);
       requestGps();
       clearTimeout(spinTimer);
@@ -1315,6 +1403,7 @@
     document.getElementById("backToLobbyBtn").addEventListener("click", returnToRoomLobby);
 
     async function exitToMainMenu() {
+      stopDrawing();
       const prev = currentRoom; currentRoom = null; selectedPlayerId = null;
       localStorage.removeItem("mh_active_room");
       localStorage.removeItem("mh_active_pin");
@@ -1599,6 +1688,9 @@
           currentRoom = null; clearMapLayers(); openLobbyMenu(); return;
         }
         roomState = val;
+        if (Array.isArray(roomState.meta?.playZone) && roomState.meta.playZone.length >= 3) {
+          setPlayZone(roomState.meta.playZone);
+        }
         const players = roomState.players || {}, status = roomState.meta?.status || "lobby";
         const maxP = roomState.meta?.maxPlayers || DEFAULT_MAX_PLAYERS;
         if (currentUserKey && !players[currentUserKey]) { currentRoom = null; clearMapLayers(); openLobbyMenu(); return; }
