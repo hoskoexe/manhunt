@@ -272,7 +272,7 @@
         <button id="startWheelBtn" class="btn primary" disabled>Çarkı Çevir ve Başlat</button>
       </div>
       <div id="gameActions" class="btn-row" style="display:none;">
-        <button id="endGameBtn" class="btn warn">Oyunu Bitir</button>
+        <button id="returnLobbyBtn" class="btn warn">Lobiye Dön</button>
       </div>
       <div id="readyStatusLine">0/0 hazır</div>
     </div>
@@ -308,13 +308,13 @@
     // 1) SABİT AYARLAR & KALICI BAYRAMPAŞA SINIRI
     // =========================================================
     const FIREBASE_CONFIG = {
-      apiKey: "AIzaSyCmX3G7PHg8IKiwmujtsQiLiKHMtXsXlso",
-      authDomain: "hosko-61bd2.firebaseapp.com",
-      databaseURL: "https://hosko-61bd2-default-rtdb.firebaseio.com",
-      projectId: "hosko-61bd2",
-      storageBucket: "hosko-61bd2.firebasestorage.app",
-      messagingSenderId: "590553857971",
-      appId: "1:590553857971:web:4ffc7fc049de0c81d955c6"
+      apiKey: "BURAYA_API_KEY",
+      authDomain: "BURAYA_AUTH_DOMAIN",
+      databaseURL: "BURAYA_DATABASE_URL",
+      projectId: "BURAYA_PROJECT_ID",
+      storageBucket: "BURAYA_STORAGE_BUCKET",
+      messagingSenderId: "BURAYA_SENDER_ID",
+      appId: "BURAYA_APP_ID"
     };
 
     // Görseldeki mavi çizgili sabit Bayrampaşa sınırı (hiçbir zaman sıfırlanmaz)
@@ -354,7 +354,6 @@
 
     let roomMeta = {};
     let playersData = {};
-    let logsData = {};
     let myLatLng = null;
     let myAccuracy = 0;
 
@@ -533,7 +532,7 @@
     }
 
     // =========================================================
-    // 7) LOBİ / TUR / ÇARK / OYUNU BİTİR YÖNETİMİ
+    // 7) LOBİ / TUR / ÇARK YÖNETİMİ
     // =========================================================
     function toggleReady() {
       if (!db || roomMeta.status !== "lobby") return;
@@ -563,7 +562,6 @@
       const hunterId = ids[hunterIndex];
       const now = Date.now();
       const spinId = now;
-      const roundId = "r_" + now;
 
       const pUpdates = {};
       ids.forEach(id => {
@@ -576,8 +574,6 @@
       const metaUpdates = {
         status: "spinning",
         spinId,
-        roundId,
-        endVotes: {},
         hunterId,
         roundStartAt: now + 3600,
         headStartEndsAt: now + 3600 + AVANS_DURATION_SEC * 1000,
@@ -589,44 +585,6 @@
       db.ref(`rooms/${currentRoom}/players`).update(pUpdates);
       db.ref(`rooms/${currentRoom}/meta`).update(metaUpdates);
       addLog(`Çark döndü! Avcı seçiliyor...`);
-    }
-
-    function getEndVoteInfo() {
-      const ids = Object.keys(playersData);
-      const required = Math.max(1, Math.ceil(ids.length / 2));
-      const currentRoundId = roomMeta.roundId || "";
-      const rawVotes = (roomMeta.endVotes && typeof roomMeta.endVotes === "object") ? roomMeta.endVotes : {};
-      const validVoters = ids.filter(id => rawVotes[id] && rawVotes[id] === currentRoundId);
-      return {
-        count: validVoters.length,
-        required,
-        hasVoted: validVoters.includes(currentUserKey),
-        roundId: currentRoundId
-      };
-    }
-
-    function voteEndGame() {
-      if (!db) return;
-      const status = roomMeta.status || "lobby";
-      if (status !== "playing" && status !== "spinning") return;
-
-      const info = getEndVoteInfo();
-      if (!info.roundId) return;
-      if (info.hasVoted) {
-        showToast(`Onayın alındı (${info.count}/${info.required})`);
-        return;
-      }
-
-      db.ref(`rooms/${currentRoom}/meta/endVotes/${currentUserKey}`).set(info.roundId);
-
-      const nextCount = info.count + 1;
-      if (nextCount >= info.required) {
-        addLog(`Oyunu Bitir onayı tamamlandı (${nextCount}/${info.required}). Lobiye dönülüyor.`);
-        returnToRoomLobby();
-      } else {
-        addLog(`${myName || "Oyuncu"} oyunu bitirmek için onay verdi (${nextCount}/${info.required}).`);
-        showToast(`Oyunu Bitir oyu: ${nextCount}/${info.required}`);
-      }
     }
 
     function returnToRoomLobby() {
@@ -646,8 +604,6 @@
       db.ref(`rooms/${currentRoom}/meta`).update({
         status: "lobby",
         spinId: 0,
-        roundId: null,
-        endVotes: {},
         hunterId: null,
         roundStartAt: null,
         headStartEndsAt: null,
@@ -894,152 +850,75 @@
       } else {
         lobbyActions.style.display = "none";
         gameActions.style.display = "flex";
-
-        const endBtn = document.getElementById("endGameBtn");
-        const voteInfo = getEndVoteInfo();
-        if (endBtn) {
-          endBtn.disabled = voteInfo.hasVoted;
-          endBtn.textContent = voteInfo.hasVoted
-            ? `Onaylandı (${voteInfo.count}/${voteInfo.required})`
-            : "Oyunu Bitir";
-        }
-        const roleTxt = me.role === "hunter" ? "Rolün: AVCI" : "Rolün: SİVİL";
-        readyLine.textContent = `${roleTxt} • ${voteInfo.count}/${voteInfo.required} onay`;
+        readyLine.textContent = me.role === "hunter" ? "Rolün: AVCI (Avansta Ebele açık)" : "Rolün: SİVİL";
       }
 
       // Oyuncu listesi
       const pane = document.getElementById("playersPane");
       const isAvans = roomMeta.headStartEndsAt && now < roomMeta.headStartEndsAt;
-      const canTag = status === "playing" && me.role === "hunter" && !me.tagged;
-
       pane.innerHTML = ids.map(id => {
         const p = playersData[id];
-        const dotColor = p.tagged ? "#64748b" : (p.role === "hunter" ? "#ef4444" : "#22c55e");
-        const roleLabel = p.tagged
-          ? `Ebelendi${p.elimReason ? " (" + p.elimReason + ")" : ""}`
-          : (p.role === "hunter" ? "Avcı" : (p.role === "civil" ? "Sivil" : (p.ready ? "Hazır" : "Bekliyor")));
-        const distTxt = (myLatLng && p.lat && id !== currentUserKey)
-          ? ` • ${Math.round(distanceM(myLatLng.lat, myLatLng.lng, p.lat, p.lng))} m`
+        const isHunter = p.role === "hunter";
+        const dotColor = status === "lobby" ? (p.ready ? "#22c55e" : "#64748b") : (isHunter ? "#ef4444" : "#22c55e");
+        const dist = (me.lat && p.lat && id !== currentUserKey)
+          ? `${Math.round(distanceM(me.lat, me.lng, p.lat, p.lng))} m`
           : "";
-        const showTagBtn = canTag && id !== currentUserKey && !p.tagged && p.role !== "hunter";
+        const canTag = status === "playing" && me.role === "hunter" && id !== currentUserKey && !p.tagged;
+        const statusText = status === "lobby"
+          ? (p.ready ? "Hazır" : "Bekliyor")
+          : (p.tagged ? `Ebelendi (${p.elimReason || "OUT"})` : (isHunter ? "Avcı" : "Sivil"));
 
         return `
-          <div class="player-card" data-pid="${id}">
+          <div class="player-card" onclick="focusedPlayerId='${id}'; renderMapLayers();">
             <div class="player-info">
-              <span class="role-dot" style="background:${dotColor};"></span>
+              <span class="role-dot" style="background:${dotColor}"></span>
               <div>
-                <div class="p-name">${p.name || "Oyuncu"}${id === currentUserKey ? " (Sen)" : ""}</div>
-                <div class="p-meta">${roleLabel}${distTxt}</div>
+                <div class="p-name">${p.name || "Oyuncu"}${id === hostId ? " ★" : ""}</div>
+                <div class="p-meta">${statusText}${dist ? " • " + dist : ""}</div>
               </div>
             </div>
-            ${showTagBtn ? `<button class="tag-btn ${isAvans ? "test" : ""}" data-tag="${id}">${isAvans ? "Ebele (Test)" : "Ebele"}</button>` : ""}
+            ${canTag ? `<button class="tag-btn ${isAvans ? "test" : ""}" onclick="event.stopPropagation(); tagPlayer('${id}')">${isAvans ? "Ebele (TEST)" : "Ebele"}</button>` : ""}
           </div>
         `;
       }).join("");
-
-      pane.querySelectorAll(".player-card").forEach(card => {
-        card.addEventListener("click", (e) => {
-          if (e.target.closest(".tag-btn")) return;
-          const pid = card.getAttribute("data-pid");
-          focusedPlayerId = pid;
-          const target = playersData[pid];
-          if (target && target.lat && target.lng) {
-            map.setView([target.lat, target.lng], Math.max(map.getZoom(), 16));
-          }
-          renderMapLayers();
-        });
-      });
-
-      pane.querySelectorAll(".tag-btn").forEach(btn => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          tagPlayer(btn.getAttribute("data-tag"));
-        });
-      });
-    }
-
-    function renderLogs() {
-      const list = document.getElementById("logList");
-      const entries = Object.values(logsData || {})
-        .filter(x => x && x.text)
-        .sort((a, b) => (b.ts || 0) - (a.ts || 0))
-        .slice(0, 40);
-      list.innerHTML = entries.map(item => {
-        const t = item.ts ? new Date(item.ts).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
-        return `<div class="log-item">${t ? `<b>${t}</b> ` : ""}${item.text}</div>`;
-      }).join("");
     }
 
     // =========================================================
-    // 10) FIREBASE DİNLEYİCİLERİ & ZAMANLAYICI
+    // 10) FIREBASE DİNLEYİCİLERİ & GİRİŞ
     // =========================================================
     function watchRoom() {
       if (!db) return;
-      const roomRef = db.ref(`rooms/${currentRoom}`);
 
-      roomRef.child("meta").on("value", snap => {
+      db.ref(`rooms/${currentRoom}/meta`).on("value", snap => {
         roomMeta = snap.val() || {};
+        if (roomMeta.status === "lobby") {
+          resetClientLocks();
+        }
         if (roomMeta.status === "spinning" && roomMeta.spinId) {
           playWheelAnimation(roomMeta.spinId, roomMeta.hunterId);
-        }
-        if (roomMeta.status === "playing") {
-          const info = getEndVoteInfo();
-          if (info.roundId && info.count >= info.required && currentUserKey === getHostId()) {
-            returnToRoomLobby();
-          }
         }
         renderHudAndList();
         renderMapLayers();
       });
 
-      roomRef.child("players").on("value", snap => {
+      db.ref(`rooms/${currentRoom}/players`).on("value", snap => {
         playersData = snap.val() || {};
         renderHudAndList();
         renderMapLayers();
       });
 
-      roomRef.child("logs").limitToLast(40).on("value", snap => {
-        logsData = snap.val() || {};
-        renderLogs();
+      db.ref(`rooms/${currentRoom}/logs`).limitToLast(20).on("value", snap => {
+        const val = snap.val() || {};
+        const items = Object.values(val).reverse();
+        document.getElementById("logList").innerHTML = items.map(it =>
+          `<div class="log-item">${it.text}</div>`
+        ).join("");
       });
-
-      const myRef = roomRef.child(`players/${currentUserKey}`);
-      myRef.onDisconnect().update({ online: false, updatedAt: firebase.database.ServerValue.TIMESTAMP });
     }
 
-    function startTicker() {
-      clearInterval(tickInterval);
-      tickInterval = setInterval(() => {
-        const now = Date.now();
-        const status = roomMeta.status || "lobby";
-
-        if (status === "playing" && roomMeta.headStartEndsAt && now >= roomMeta.headStartEndsAt && !headStartAnnounced) {
-          headStartAnnounced = true;
-          showToast("Avans bitti! Avcı aktif.");
-        }
-
-        if (status === "playing" && roomMeta.roundEndsAt) {
-          const rem = roomMeta.roundEndsAt - now;
-          if (rem <= 60000 && rem > 0 && !finalZoneWarned) {
-            finalZoneWarned = true;
-            showToast("Son 60 saniye!");
-          }
-          if (rem <= 0 && currentUserKey === getHostId()) {
-            addLog("Süre doldu! Oyun bitti, lobiye dönülüyor.");
-            returnToRoomLobby();
-          }
-        }
-
-        renderHudAndList();
-      }, 1000);
-    }
-
-    // =========================================================
-    // 11) OLAY DİNLEYİCİLERİ
-    // =========================================================
-    document.getElementById("joinBtn").addEventListener("click", () => {
-      const nameVal = (document.getElementById("nameInput").value || "").trim() || "Oyuncu";
-      const roomVal = ((document.getElementById("roomInput").value || "BAYRAMPASA").trim().toUpperCase()) || "BAYRAMPASA";
+    function joinRoom() {
+      const nameVal = document.getElementById("nameInput").value.trim() || "Oyuncu";
+      const roomVal = (document.getElementById("roomInput").value.trim() || "BAYRAMPASA").toUpperCase();
       myName = nameVal;
       currentRoom = roomVal;
       localStorage.setItem("mh_name", myName);
@@ -1047,56 +926,64 @@
       document.getElementById("joinOverlay").style.display = "none";
       requestWakeLock();
       requestGps();
-      watchRoom();
-      startTicker();
 
       if (db) {
-        db.ref(`rooms/${currentRoom}/players/${currentUserKey}`).update({
+        const ref = db.ref(`rooms/${currentRoom}/players/${currentUserKey}`);
+        ref.update({
           name: myName,
           online: true,
           ready: false,
           updatedAt: Date.now()
         });
-        addLog(`${myName} odaya katıldı.`);
+        ref.onDisconnect().update({ online: false });
+        watchRoom();
+      } else {
+        showToast("Firebase ayarları eksik (demo mod)");
       }
-      renderHudAndList();
-    });
 
+      if (tickInterval) clearInterval(tickInterval);
+      tickInterval = setInterval(renderHudAndList, 1000);
+    }
+
+    // =========================================================
+    // 11) EVENT BAĞLANTILARI
+    // =========================================================
+    document.getElementById("nameInput").value = myName;
+    document.getElementById("joinBtn").addEventListener("click", joinRoom);
     document.getElementById("readyBtn").addEventListener("click", toggleReady);
     document.getElementById("startWheelBtn").addEventListener("click", startWheelRound);
-    document.getElementById("endGameBtn").addEventListener("click", voteEndGame);
+    document.getElementById("returnLobbyBtn").addEventListener("click", returnToRoomLobby);
 
     document.getElementById("centerMeBtn").addEventListener("click", () => {
-      if (myLatLng) map.setView([myLatLng.lat, myLatLng.lng], 16);
-      else showToast("GPS konumu henüz alınmadı");
+      if (myLatLng) map.setView([myLatLng.lat, myLatLng.lng], 17);
+      else showToast("GPS bekleniyor...");
     });
-
     document.getElementById("fitZoneBtn").addEventListener("click", () => {
       map.fitBounds(playZonePolygon.getBounds(), { padding: [24, 24] });
     });
 
+    // Çekmece aç/kapat
     const drawer = document.getElementById("drawer");
     const toggleBtn = document.getElementById("drawerToggleBtn");
-    function setDrawerOpen(open) {
-      drawer.classList.toggle("open", open);
-      toggleBtn.textContent = open ? "Kapat" : "Aç";
-    }
     document.getElementById("drawerHandle").addEventListener("click", (e) => {
-      if (e.target.closest(".tab-btn")) return;
-      setDrawerOpen(!drawer.classList.contains("open"));
+      if (e.target.classList.contains("tab-btn")) return;
+      drawer.classList.toggle("open");
+      toggleBtn.textContent = drawer.classList.contains("open") ? "Kapat" : "Aç";
     });
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        activeTab = btn.getAttribute("data-tab");
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+        activeTab = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
         document.getElementById("playersPane").style.display = activeTab === "players" ? "block" : "none";
         document.getElementById("logsPane").style.display = activeTab === "logs" ? "block" : "none";
-        setDrawerOpen(true);
+        if (!drawer.classList.contains("open")) {
+          drawer.classList.add("open");
+          toggleBtn.textContent = "Kapat";
+        }
       });
     });
-
-    if (myName) document.getElementById("nameInput").value = myName;
   </script>
 </body>
 </html>
