@@ -391,7 +391,7 @@
     <div class="screen hidden" id="authScreen">
       <div class="card">
         <h1>MAN<span>HUNT</span></h1>
-        <div class="sub">Bayrampasa - Mavi Sinir Alani</div>
+        <div class="sub">Bayrampasa - Buyuk Mavi Sinir Alani</div>
 
         <label>ERISIM ANAHTARI (KEY)</label>
         <div class="field">
@@ -533,7 +533,7 @@
 
           <div class="summary-box" id="lobbyRulesBox">
             <div class="summary-title">SAHA KURALLARI</div>
-            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Mavi Alan)</strong></div>
+            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Buyuk Mavi Alan)</strong></div>
             <div class="summary-row"><span>Hedef Bolge</span><strong>15 dk Zorunlu</strong></div>
             <div class="summary-row"><span>Kapasite</span><strong id="sumCap">10 Oyuncu</strong></div>
             <div class="summary-row"><span>Rol Dagilimi</span><strong id="sumRoles">4 Manhunt / 6 Sivil</strong></div>
@@ -583,7 +583,7 @@
           </div>
           <div class="summary-box">
             <div class="summary-title">TUR OZETI</div>
-            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Mavi Alan)</strong></div>
+            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Buyuk Mavi Alan)</strong></div>
             <div class="summary-row"><span>Hedef Bolge</span><strong>15 dk icinde varis</strong></div>
             <div class="summary-row"><span>Avans</span><strong id="roomHeadText">02:00</strong></div>
             <div class="summary-row"><span>Ebeleme</span><strong id="roomTagText">18 m</strong></div>
@@ -687,17 +687,19 @@
     const DEFAULT_ZONE_RADIUS_M = 180;
     const FINAL_ZONE_RADIUS_M = 140;
     const FINAL_ZONE_DURATION_MS = 15 * 60 * 1000;
-    const FALLBACK_COORDS = [41.0592, 28.9020];
+    const FALLBACK_COORDS = [41.0602, 28.9022];
 
+    /* BÜYÜK MAVİ/LACİVERT BAYRAMPAŞA ALANI */
     const PLAY_ZONE_POLYGON = [
-      [41.0604, 28.8962],
-      [41.0616, 28.8998],
-      [41.0622, 28.9036],
-      [41.0604, 28.9078],
-      [41.0586, 28.9082],
-      [41.0574, 28.9044],
-      [41.0576, 28.9006],
-      [41.0589, 28.8976]
+      [41.0618, 28.8942], // Yıldırım / 50. Yıl Cd. kuzeybatı
+      [41.0652, 28.8986], // Eski Edirne Asfaltı üst kuzey
+      [41.0662, 28.9046], // Gaziosmanpaşa / Cengiz Topel kuzeydoğu
+      [41.0636, 28.9114], // Salihpaşa / Bağlarbaşı doğu
+      [41.0596, 28.9136], // Eski Edirne Asfaltı güneydoğu
+      [41.0548, 28.9098], // Kartaltepe / Rami güney
+      [41.0528, 28.9032], // Kocatepe güney uç
+      [41.0546, 28.8966], // 50. Yıl Cd. / Otogar bağlantı batı
+      [41.0588, 28.8946]  // 50. Yıl Cd. orta batı
     ];
 
     function isInsidePlayZone(lat, lng) {
@@ -760,7 +762,7 @@
     osmLayer.addTo(map);
 
     L.polygon(PLAY_ZONE_POLYGON, {
-      color: "#38bdf8", weight: 3.5, fillColor: "#38bdf8", fillOpacity: 0.10, interactive: false
+      color: "#2563eb", weight: 4, fillColor: "#2563eb", fillOpacity: 0.10, interactive: false
     }).addTo(map);
 
     const toggle3DBtn = document.getElementById("toggle3DBtn");
@@ -939,7 +941,7 @@
       const prev = myLatLng;
       myLatLng = [lat, lng];
       bestAccuracy = Math.min(bestAccuracy, acc);
-      if (!centeredOnce) { map.setView(myLatLng, 16); centeredOnce = true; }
+      if (!centeredOnce) { map.setView(myLatLng, 15); centeredOnce = true; }
       setGpsState("ok", `GPS (+-${Math.round(acc)}m)`);
 
       if (currentRoom && currentUserKey) {
@@ -1202,7 +1204,7 @@
         name: roomName, code, pin, hostId: currentUserKey, host: currentNick,
         maxPlayers, headStartSec, roundMin, zoneRadiusM, tagRadiusM,
         status: "lobby", headStartUntil: 0, spinId: 0, spinStartAt: 0, winner: null, roundId: "",
-        finalZone: { lat: 41.0592, lng: 28.9020, radiusM: FINAL_ZONE_RADIUS_M, deadline: 0 },
+        finalZone: { lat: 41.0602, lng: 28.9022, radiusM: FINAL_ZONE_RADIUS_M, deadline: 0 },
         createdAt: Date.now()
       });
       await enterRoomLobby(code, pin);
@@ -1279,7 +1281,7 @@
       patch["meta/roundId"] = `${currentRoom}_${now}`;
       patch["meta/headStartUntil"] = spinEndAt + headSec * 1000;
       patch["meta/winner"] = null;
-      patch["meta/finalZone"] = { lat: 41.0592, lng: 28.9020, radiusM: FINAL_ZONE_RADIUS_M, deadline: spinEndAt + FINAL_ZONE_DURATION_MS };
+      patch["meta/finalZone"] = { lat: 41.0602, lng: 28.9022, radiusM: FINAL_ZONE_RADIUS_M, deadline: spinEndAt + FINAL_ZONE_DURATION_MS };
       await update(ref(db, `rooms/${currentRoom}`), patch);
       requestGps();
       clearTimeout(spinTimer);
