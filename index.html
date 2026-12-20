@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
   <meta name="theme-color" content="#090508" />
-  <title>EFE İLE YAĞIZ - MANHUNT</title>
+  <title>EFE ILE YAGIZ - MANHUNT</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
@@ -197,14 +197,14 @@
       border: 1px solid var(--border); border-radius: 22px; padding: 26px 24px 22px;
       box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
     }
-    .card.lobby-wide { max-width: 960px; padding: 22px; }
+    .card.lobby-wide { max-width: 980px; padding: 22px; }
     .lobby-topbar {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
       padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
     .lobby-user-badge { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; flex-wrap: wrap; }
     .lobby-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .lobby-grid { display: grid; grid-template-columns: 1.35fr 0.95fr; gap: 18px; align-items: start; }
+    .lobby-grid { display: grid; grid-template-columns: 1.4fr 0.92fr; gap: 18px; align-items: start; }
     @media (max-width: 780px) { .lobby-grid { grid-template-columns: 1fr; } }
     .summary-box {
       background: var(--input); border: 1px solid var(--border); border-radius: 16px; padding: 16px;
@@ -242,7 +242,7 @@
       border: 1px solid var(--border); background: rgba(225, 29, 72, 0.14); color: #fff;
       font-size: 12px; font-weight: 700; cursor: pointer;
     }
-    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .tab {
       padding: 10px; border-radius: 12px; border: 1px solid var(--border);
       background: var(--input); color: var(--muted); font-size: 12px; font-weight: 800; cursor: pointer;
@@ -261,6 +261,36 @@
     .dot.err { background: #ff1e42; }
     .err-text { color: #fda4af; font-size: 12px; margin-top: 8px; min-height: 16px; }
     .mini-btn { padding: 5px 9px; border-radius: 8px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); color: #fff5f7; font-size: 11px; font-weight: 700; cursor: pointer; }
+
+    /* PROFİL & 3D İSTATİSTİK */
+    .profile-wrap { display: flex; flex-direction: column; gap: 12px; }
+    .stats-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (max-width: 600px) { .stats-kpis { grid-template-columns: repeat(2, 1fr); } }
+    .kpi-box {
+      background: var(--input); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; text-align: center;
+    }
+    .kpi-box strong { display: block; font-size: 18px; color: #fff; }
+    .kpi-box span { font-size: 11px; color: var(--muted); }
+    .chart-3d-frame {
+      background: linear-gradient(180deg, rgba(28, 8, 16, 0.95), rgba(10, 4, 8, 0.98));
+      border: 1px solid var(--border); border-radius: 16px; padding: 10px;
+    }
+    #stats3DCanvas { width: 100%; height: 220px; display: block; border-radius: 10px; cursor: pointer; }
+    .badges-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge-pill {
+      padding: 6px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: rgba(225, 29, 72, 0.16); border: 1px solid rgba(255, 30, 66, 0.55); color: #fecdd3;
+    }
+
+    /* CANLI LOBİ GELİŞMİŞ DÜZEN */
+    .card.room-wide { max-width: 820px; }
+    .room-grid { display: grid; grid-template-columns: 1.25fr 0.9fr; gap: 16px; margin-top: 12px; }
+    @media (max-width: 720px) { .room-grid { grid-template-columns: 1fr; } }
+    .room-code-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      background: var(--input); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-top: 10px;
+    }
 
     /* Oyun içinde sağ alttaki Admin butonu kaldırıldı */
     body.in-game .admin-fab,
@@ -299,9 +329,9 @@
   <div id="welcomeScreen">
     <canvas id="welcomeCanvas"></canvas>
     <div class="welcome-content">
-      <h2 class="welcome-title">EFE İLE YAĞIZIN OYUN DÜNYASINA HOŞGELDİNİZ</h2>
+      <h2 class="welcome-title">EFE ILE YAGIZIN OYUN DUNYASINA HOSGELDINIZ</h2>
       <div class="welcome-sub">bambik</div>
-      <button class="welcome-btn" id="enterAppBtn" type="button">Giriş</button>
+      <button class="welcome-btn" id="enterAppBtn" type="button">Giris</button>
     </div>
   </div>
 
@@ -313,11 +343,11 @@
     <!-- ANA MENÜ ONAY MODALI -->
     <div class="overlay-modal" id="confirmMenuModal">
       <div class="card" style="max-width:380px;text-align:center;">
-        <h1>EMİN <span>MİSİN?</span></h1>
-        <div class="sub">Ana menüye dönersen mevcut oyundan çıkarsın.</div>
+        <h1>EMIN <span>MISIN?</span></h1>
+        <div class="sub">Ana menuye donersen mevcut oyundan cikarsin.</div>
         <div class="row-2">
           <button class="primary-btn" id="confirmMenuYesBtn" type="button">Evet</button>
-          <button class="secondary-btn" id="confirmMenuNoBtn" type="button" style="margin-top:14px;">Hayır</button>
+          <button class="secondary-btn" id="confirmMenuNoBtn" type="button" style="margin-top:14px;">Hayir</button>
         </div>
       </div>
     </div>
@@ -325,8 +355,8 @@
     <!-- ROL ÇARKI -->
     <div class="overlay-modal" id="wheelModal">
       <div class="card" style="text-align:center;">
-        <h1>ROLLER <span>DAĞITILIYOR</span></h1>
-        <div class="sub">Rol dağılımına göre çark dönüyor...</div>
+        <h1>ROLLER <span>DAGITILIYOR</span></h1>
+        <div class="sub">Rol dagilimina gore cark donuyor...</div>
         <div class="wheel-wrap">
           <div class="wheel-pointer"></div>
           <div class="wheel-box" id="wheelBox"><div class="wheel-inner" id="wheelLabel">CARK</div></div>
@@ -339,9 +369,9 @@
     <div class="overlay-modal" id="endModal">
       <div class="card" style="text-align:center;">
         <h1 id="winnerTitle">MANHUNT <span>KAZANDI</span></h1>
-        <p class="sub" id="winnerDesc">Tur tamamlandı.</p>
+        <p class="sub" id="winnerDesc">Tur tamamlandi.</p>
         <button class="primary-btn" id="restartRoundBtn" type="button">Yeni Tur</button>
-        <button class="secondary-btn" id="endToLobbyBtn" type="button">Lobiye Dön</button>
+        <button class="secondary-btn" id="endToLobbyBtn" type="button">Lobiye Don</button>
       </div>
     </div>
 
@@ -349,18 +379,18 @@
     <div class="hud" id="hud">
       <div class="hud-left">
         <div id="hudRoomLine">sunucu : 0</div>
-        <div id="hudRoleLine">Rolün : -</div>
+        <div id="hudRoleLine">Rolun : -</div>
       </div>
 
       <div class="hud-right">
         <div class="hud-top-btns">
-          <button class="hud-btn active" id="sideToggle" type="button">Sahadaki kullanıcılar</button>
-          <button class="hud-btn" id="backToLobbyBtn" type="button">Lobiye Dön</button>
+          <button class="hud-btn active" id="sideToggle" type="button">Sahadaki kullanicilar</button>
+          <button class="hud-btn" id="backToLobbyBtn" type="button">Lobiye Don</button>
           <button class="hud-btn" id="toggle3DBtn" type="button">3D</button>
-          <button class="hud-btn" id="menuBtn" type="button">Ana Menü</button>
+          <button class="hud-btn" id="menuBtn" type="button">Ana Menu</button>
         </div>
         <aside class="side-panel open" id="sidePanel">
-          <div class="side-title">Sahadaki kullanıcılar</div>
+          <div class="side-title">Sahadaki kullanicilar</div>
           <div id="playerList" style="display:flex;flex-direction:column;gap:6px;"></div>
         </aside>
       </div>
@@ -420,6 +450,7 @@
             <div class="tabs">
               <button class="tab active" id="tabJoin" type="button">Kodla Katil</button>
               <button class="tab" id="tabCreate" type="button">Sunucu Kur</button>
+              <button class="tab" id="tabProfile" type="button">Profil</button>
             </div>
 
             <div id="joinPane">
@@ -493,6 +524,20 @@
 
               <button class="primary-btn" id="createRoomBtn" type="button">Sunucu Kur ve Lobiye Gir</button>
             </div>
+
+            <div id="profilePane" class="profile-wrap" style="display:none;">
+              <div class="stats-kpis">
+                <div class="kpi-box"><strong id="statMatches">0</strong><span>Mac</span></div>
+                <div class="kpi-box"><strong id="statWins">0</strong><span>Galibiyet</span></div>
+                <div class="kpi-box"><strong id="statTags">0</strong><span>Ebeleme</span></div>
+                <div class="kpi-box"><strong id="statWinRate">%0</strong><span>Kazanma</span></div>
+              </div>
+              <div class="chart-3d-frame">
+                <canvas id="stats3DCanvas"></canvas>
+              </div>
+              <div class="badges-row" id="profileBadges"></div>
+            </div>
+
             <div class="err-text" id="lobbyErr"></div>
           </div>
 
@@ -511,12 +556,31 @@
       </div>
     </div>
 
-    <!-- CANLI LOBİ -->
+    <!-- GELİŞMİŞ CANLI LOBİ -->
     <div class="screen hidden" id="roomLobbyScreen">
-      <div class="card">
+      <div class="card room-wide">
         <h1>CANLI <span>LOBI</span></h1>
         <div class="sub" id="roomLobbyTitle">ODA - 0/10</div>
-        <div class="lobby-players" id="roomLobbyPlayers"></div>
+
+        <div class="room-code-bar">
+          <div><span style="color:var(--muted);font-size:12px;">Oda Kodu:</span> <strong id="roomCodeText">-</strong></div>
+          <button class="mini-btn" id="copyRoomCodeBtn" type="button">Kodu Kopyala</button>
+        </div>
+
+        <div class="room-grid">
+          <div class="summary-box">
+            <div class="summary-title">LOBIDEKI OYUNCULAR</div>
+            <div class="lobby-players" id="roomLobbyPlayers"></div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-title">TUR OZETI</div>
+            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (3 Semt)</strong></div>
+            <div class="summary-row"><span>Avans</span><strong id="roomHeadText">02:00</strong></div>
+            <div class="summary-row"><span>Ebeleme</span><strong id="roomTagText">18 m</strong></div>
+            <div class="summary-row"><span>Gizlilik</span><strong id="roomPinText">Acik</strong></div>
+          </div>
+        </div>
+
         <button class="primary-btn" id="startGameBtn" type="button">Carki Cevir ve Baslat</button>
         <button class="secondary-btn" id="leaveRoomLobbyBtn" type="button">Odadan Ayril</button>
         <div class="err-text" id="roomLobbyErr"></div>
@@ -665,6 +729,8 @@
     let myLatLng = null, bestAccuracy = Infinity, centeredOnce = false, outsideTicks = 0;
     let roomState = {}, roomUnsub = null, watchId = null, spinTimer = null;
     let markers = {}, zoneCircles = {}, lines = {}, myTagged = false, wheelPlayedSpin = 0, tagLock = new Set(), selectedPlayerId = null;
+    let myStats = { matches: 0, wins: 0, losses: 0, tags: 0, outOfBounds: 0, lastRecordedRoundId: "" };
+    let chartTiltX = 0.22;
 
     const keyInput = document.getElementById("keyInput"), nickInput = document.getElementById("nickInput"), passInput = document.getElementById("passInput");
     const modeToggle = document.getElementById("modeToggle"), submitBtn = document.getElementById("submitBtn"), errText = document.getElementById("errText");
@@ -802,6 +868,160 @@
     document.getElementById("retryGpsBtn").addEventListener("click", requestGps);
     document.getElementById("lobbyRetryGpsBtn").addEventListener("click", requestGps);
 
+    /* PROFİL & 3D İSTATİSTİK */
+    function setLobbyTab(tab) {
+      const isJoin = tab === "join", isCreate = tab === "create", isProfile = tab === "profile";
+      document.getElementById("tabJoin").classList.toggle("active", isJoin);
+      document.getElementById("tabCreate").classList.toggle("active", isCreate);
+      document.getElementById("tabProfile").classList.toggle("active", isProfile);
+      document.getElementById("joinPane").style.display = isJoin ? "block" : "none";
+      document.getElementById("createPane").style.display = isCreate ? "block" : "none";
+      document.getElementById("profilePane").style.display = isProfile ? "flex" : "none";
+      if (isProfile) renderProfileStats();
+    }
+    document.getElementById("tabJoin").addEventListener("click", () => setLobbyTab("join"));
+    document.getElementById("tabCreate").addEventListener("click", () => setLobbyTab("create"));
+    document.getElementById("tabProfile").addEventListener("click", () => setLobbyTab("profile"));
+
+    function computeBadges(s) {
+      const list = [];
+      if (s.wins >= 1) list.push("Ilk Zafer");
+      if (s.wins >= 5) list.push("Saha Hakimi");
+      if (s.tags >= 10) list.push("Usta Avci");
+      if (s.matches >= 10) list.push("Kidemsiz Degil");
+      if (!list.length) list.push("Caylak Oyuncu");
+      return list;
+    }
+
+    function draw3DBar(ctx, x, y, w, h, depth, topColor, sideColor, frontColor) {
+      ctx.fillStyle = frontColor;
+      ctx.fillRect(x, y, w, h);
+      ctx.beginPath();
+      ctx.moveTo(x + w, y);
+      ctx.lineTo(x + w + depth, y - depth * 0.65);
+      ctx.lineTo(x + w + depth, y + h - depth * 0.65);
+      ctx.lineTo(x + w, y + h);
+      ctx.closePath();
+      ctx.fillStyle = sideColor;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + depth, y - depth * 0.65);
+      ctx.lineTo(x + w + depth, y - depth * 0.65);
+      ctx.lineTo(x + w, y);
+      ctx.closePath();
+      ctx.fillStyle = topColor;
+      ctx.fill();
+    }
+
+    function renderProfileStats() {
+      const matches = myStats.matches || 0;
+      const wins = myStats.wins || 0;
+      const losses = myStats.losses || 0;
+      const tags = myStats.tags || 0;
+      const rate = matches > 0 ? Math.round((wins / matches) * 100) : 0;
+
+      document.getElementById("statMatches").textContent = String(matches);
+      document.getElementById("statWins").textContent = String(wins);
+      document.getElementById("statTags").textContent = String(tags);
+      document.getElementById("statWinRate").textContent = `%${rate}`;
+      document.getElementById("profileBadges").innerHTML = computeBadges(myStats).map((b) => `<span class="badge-pill">${b}</span>`).join("");
+
+      const canvas = document.getElementById("stats3DCanvas");
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const cw = Math.max(280, rect.width || 420);
+      const ch = 220;
+      canvas.width = cw * dpr;
+      canvas.height = ch * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+
+      const items = [
+        { label: "Mac", val: matches, front: "#9f1239", side: "#680b25", top: "#fda4af" },
+        { label: "Galibiyet", val: wins, front: "#16a34a", side: "#0f6e32", top: "#86efac" },
+        { label: "Maglubiyet", val: losses, front: "#be123c", side: "#7a0a26", top: "#fb7185" },
+        { label: "Ebeleme", val: tags, front: "#ff1e42", side: "#990b22", top: "#ffd5dc" }
+      ];
+      const maxVal = Math.max(1, ...items.map((i) => i.val));
+      const baseY = ch - 36;
+      const depth = 16 * (0.6 + chartTiltX);
+      const gap = 22;
+      const barW = Math.max(34, (cw - 64 - gap * (items.length - 1)) / items.length);
+
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.lineWidth = 1;
+      for (let g = 0; g <= 3; g++) {
+        const gy = baseY - (g / 3) * 120;
+        ctx.beginPath(); ctx.moveTo(24, gy); ctx.lineTo(cw - 16, gy); ctx.stroke();
+      }
+
+      items.forEach((it, idx) => {
+        const h = Math.max(8, (it.val / maxVal) * 120);
+        const x = 28 + idx * (barW + gap);
+        const y = baseY - h;
+        draw3DBar(ctx, x, y, barW, h, depth, it.top, it.side, it.front);
+        ctx.fillStyle = "#fff5f7";
+        ctx.font = "800 12px Outfit, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(String(it.val), x + barW / 2 + depth * 0.35, y - depth * 0.7 - 6);
+        ctx.fillStyle = "#b89aa3";
+        ctx.font = "700 11px Outfit, sans-serif";
+        ctx.fillText(it.label, x + barW / 2, ch - 12);
+      });
+    }
+
+    const statsCanvasEl = document.getElementById("stats3DCanvas");
+    if (statsCanvasEl) {
+      statsCanvasEl.addEventListener("pointermove", (e) => {
+        const r = statsCanvasEl.getBoundingClientRect();
+        chartTiltX = Math.max(0.05, Math.min(0.65, (e.clientY - r.top) / Math.max(1, r.height)));
+        renderProfileStats();
+      });
+    }
+
+    async function loadAccountStats() {
+      if (!currentUserKey) return;
+      const snap = await get(ref(db, `accounts/${currentUserKey}/stats`));
+      myStats = { matches: 0, wins: 0, losses: 0, tags: 0, outOfBounds: 0, lastRecordedRoundId: "", ...(snap.val() || {}) };
+      renderProfileStats();
+    }
+
+    async function recordMatchResult(winnerRole, roundId) {
+      if (!currentUserKey || !roundId) return;
+      const myRole = roomState.players?.[currentUserKey]?.role;
+      if (!myRole) return;
+      const won = myRole === winnerRole;
+      const tx = await runTransaction(ref(db, `accounts/${currentUserKey}/stats`), (curr) => {
+        const s = { matches: 0, wins: 0, losses: 0, tags: 0, outOfBounds: 0, lastRecordedRoundId: "", ...(curr || {}) };
+        if (s.lastRecordedRoundId === roundId) return s;
+        s.matches += 1;
+        if (won) s.wins += 1;
+        else s.losses += 1;
+        s.lastRecordedRoundId = roundId;
+        return s;
+      });
+      if (tx.committed && tx.snapshot?.exists()) {
+        myStats = tx.snapshot.val();
+        renderProfileStats();
+      }
+    }
+
+    async function incrementMyTagStat() {
+      if (!currentUserKey) return;
+      const tx = await runTransaction(ref(db, `accounts/${currentUserKey}/stats`), (curr) => {
+        const s = { matches: 0, wins: 0, losses: 0, tags: 0, outOfBounds: 0, lastRecordedRoundId: "", ...(curr || {}) };
+        s.tags += 1;
+        return s;
+      });
+      if (tx.committed && tx.snapshot?.exists()) {
+        myStats = tx.snapshot.val();
+        renderProfileStats();
+      }
+    }
+
     submitBtn.addEventListener("click", async () => {
       const accessKey = (keyInput.value || "").trim(), nick = (nickInput.value || "").trim(), pass = (passInput.value || "").trim();
       if (!VALID_KEYS.includes(accessKey)) return (errText.textContent = "Erisim anahtari gecersiz.");
@@ -823,6 +1043,7 @@
         }
         currentUserKey = safeId; currentNick = nick;
         localStorage.setItem("mh_session", JSON.stringify({ key: accessKey, nick }));
+        await loadAccountStats();
         openLobbyMenu();
       } catch { errText.textContent = "Baglanti hatasi."; }
     });
@@ -837,16 +1058,8 @@
       authScreen.classList.add("hidden"); roomLobbyScreen.classList.add("hidden"); lobbyScreen.classList.remove("hidden");
       document.getElementById("lobbyUserSub").textContent = `Oyuncu: ${currentNick}`;
       renderRecentCodes();
+      renderProfileStats();
     }
-
-    document.getElementById("tabJoin").addEventListener("click", () => {
-      document.getElementById("tabJoin").classList.add("active"); document.getElementById("tabCreate").classList.remove("active");
-      document.getElementById("joinPane").style.display = "block"; document.getElementById("createPane").style.display = "none";
-    });
-    document.getElementById("tabCreate").addEventListener("click", () => {
-      document.getElementById("tabCreate").classList.add("active"); document.getElementById("tabJoin").classList.remove("active");
-      document.getElementById("createPane").style.display = "block"; document.getElementById("joinPane").style.display = "none";
-    });
 
     function getActiveCoords() {
       return (Array.isArray(myLatLng) && Number.isFinite(myLatLng[0]) && Number.isFinite(myLatLng[1]))
@@ -876,7 +1089,7 @@
       await set(ref(db, `rooms/${code}/meta`), {
         name: roomName, code, pin, hostId: currentUserKey, host: currentNick,
         maxPlayers, headStartSec, roundMin, zoneRadiusM, tagRadiusM,
-        status: "lobby", headStartUntil: 0, spinId: 0, winner: null, createdAt: Date.now()
+        status: "lobby", headStartUntil: 0, spinId: 0, winner: null, roundId: "", createdAt: Date.now()
       });
       await enterRoomLobby(code, pin);
     });
@@ -945,6 +1158,7 @@
       const spinEndAt = Date.now() + 3400;
       patch["meta/status"] = "spinning";
       patch["meta/spinId"] = (roomState.meta?.spinId || 0) + 1;
+      patch["meta/roundId"] = `${currentRoom}_${Date.now()}`;
       patch["meta/headStartUntil"] = spinEndAt + headSec * 1000;
       patch["meta/winner"] = null;
       await update(ref(db, `rooms/${currentRoom}`), patch);
@@ -965,6 +1179,11 @@
       await update(ref(db, `rooms/${currentRoom}/meta`), { status: "lobby", winner: null });
       requestGps();
     }
+
+    document.getElementById("copyRoomCodeBtn").addEventListener("click", async () => {
+      if (!currentRoom) return;
+      try { await navigator.clipboard.writeText(currentRoom); showBanner(`Kod kopyalandi: ${currentRoom}`); } catch {}
+    });
 
     document.getElementById("startGameBtn").addEventListener("click", startWheelRound);
     document.getElementById("restartRoundBtn").addEventListener("click", startWheelRound);
@@ -1032,6 +1251,7 @@
         if (distMeters([me.lat, me.lng], [p.lat, p.lng]) <= tagR) {
           tagLock.add(id);
           await update(ref(db, `rooms/${currentRoom}/players/${id}`), { tagged: true });
+          await incrementMyTagStat();
           showBanner(`${p.nick || id} ebelendi`);
         }
       }
@@ -1086,7 +1306,7 @@
       const roomName = roomState.meta?.name || currentRoom || "sunucu";
       const myRole = players[currentUserKey]?.role;
       document.getElementById("hudRoomLine").textContent = `${roomName} : ${entries.length}`;
-      document.getElementById("hudRoleLine").textContent = `Rolün : ${myRole === "manhunt" ? "Manhunt" : (myRole === "sivil" ? "Sivil" : "-")}`;
+      document.getElementById("hudRoleLine").textContent = `Rolun : ${myRole === "manhunt" ? "Manhunt" : (myRole === "sivil" ? "Sivil" : "-")}`;
 
       const listEl = document.getElementById("playerList");
       listEl.innerHTML = "";
@@ -1117,6 +1337,7 @@
             bTag.onclick = async (e) => {
               e.stopPropagation();
               await update(ref(db, `rooms/${currentRoom}/players/${id}`), { tagged: true });
+              await incrementMyTagStat();
               showBanner(`${p.nick || id} ebelendi`);
             };
             actions.appendChild(bTag);
@@ -1166,7 +1387,14 @@
         if (status === "lobby") {
           document.body.classList.remove("in-game"); document.getElementById("endModal").style.display = "none"; document.getElementById("wheelModal").style.display = "none";
           roomLobbyScreen.classList.remove("hidden");
-          document.getElementById("roomLobbyTitle").textContent = `${roomState.meta?.name || code} - KOD: ${code} - ${Object.keys(players).length}/${maxP}`;
+          const roomName = roomState.meta?.name || code;
+          const headSec = roomState.meta?.headStartSec ?? 120;
+          document.getElementById("roomLobbyTitle").textContent = `${roomName} - ${Object.keys(players).length}/${maxP}`;
+          document.getElementById("roomCodeText").textContent = code;
+          document.getElementById("roomHeadText").textContent = `${String(Math.floor(headSec / 60)).padStart(2, "0")}:${String(headSec % 60).padStart(2, "0")}`;
+          document.getElementById("roomTagText").textContent = `${roomState.meta?.tagRadiusM || DEFAULT_TAG_RADIUS_M} m`;
+          document.getElementById("roomPinText").textContent = roomState.meta?.pin ? "PIN Korumali" : "Acik";
+
           const chips = document.getElementById("roomLobbyPlayers"); chips.innerHTML = "";
           Object.entries(players).forEach(([id, p]) => {
             const c = document.createElement("span"); c.className = "chip"; c.textContent = `${p.nick}${id === roomState.meta?.hostId ? " (SAHIP)" : ""}`; chips.appendChild(c);
@@ -1183,6 +1411,7 @@
         const endModal = document.getElementById("endModal");
         if (status === "ended") {
           const w = roomState.meta?.winner || "sivil";
+          await recordMatchResult(w, roomState.meta?.roundId);
           document.getElementById("winnerTitle").innerHTML = w === "manhunt" ? "MANHUNT <span>KAZANDI</span>" : "SIVIL <span>KAZANDI</span>";
           document.getElementById("winnerDesc").textContent = w === "manhunt" ? "Tum siviller elendi." : "Sure doldu.";
           endModal.style.display = "flex";
