@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <meta name="theme-color" content="#07070b" />
+  <meta name="theme-color" content="#0b1018" />
   <title>MANHUNT</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
-      --bg: #07070b; --card: rgba(15, 16, 22, 0.88); --input: rgba(10, 11, 16, 0.92);
-      --border: rgba(255, 255, 255, 0.1); --text: #f8fafc; --muted: #94a3b8;
-      --rose: #e11d48; --warn: #f59e0b; --ok: #22c55e;
+      --bg: #0b1018; --card: rgba(15, 19, 28, 0.92); --input: rgba(10, 14, 22, 0.95);
+      --border: rgba(255, 255, 255, 0.12); --text: #f8fafc; --muted: #94a3b8;
+      --rose: #e11d48; --warn: #f59e0b; --ok: #22c55e; --sky: #38bdf8;
     }
     * { box-sizing: border-box; }
     html, body, #app, #map {
@@ -18,43 +18,36 @@
       background: var(--bg); color: var(--text);
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow: hidden;
     }
-    #map {
-      position: fixed; inset: 0; z-index: 1;
-      filter: hue-rotate(-14deg) saturate(1.35) contrast(1.12) brightness(0.62);
-    }
+    #map { position: fixed; inset: 0; z-index: 1; }
     .leaflet-control-attribution { display: none !important; }
-    .grid-bg {
-      position: fixed; inset: 0; z-index: 2; pointer-events: none;
-      background:
-        radial-gradient(circle at 50% 35%, rgba(225, 29, 72, 0.18), transparent 58%),
-        repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 44px),
-        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 44px),
-        linear-gradient(180deg, rgba(7, 7, 11, 0.48), rgba(5, 5, 8, 0.78));
+    .leaflet-marker-icon, .leaflet-marker-shadow, .leaflet-interactive {
+      transition: transform 0.25s linear;
     }
+
     .hud {
       position: fixed; top: 14px; left: 14px; right: 14px; z-index: 12;
       display: none; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; pointer-events: none;
     }
     body.in-game .hud { display: flex; }
     .pill {
-      pointer-events: auto; background: rgba(15, 16, 22, 0.9); backdrop-filter: blur(12px);
+      pointer-events: auto; background: rgba(15, 19, 28, 0.9); backdrop-filter: blur(10px);
       border: 1px solid var(--border); border-radius: 999px; padding: 9px 14px; font-size: 13px; font-weight: 600; color: var(--text);
     }
+
     .screen {
       position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px;
-      background: rgba(5, 5, 8, 0.32); backdrop-filter: blur(4px);
+      background: rgba(8, 12, 18, 0.42); backdrop-filter: blur(3px);
     }
     .screen.hidden { display: none; }
     .card {
-      width: 100%; max-width: 460px; background: var(--card); backdrop-filter: blur(16px);
+      width: 100%; max-width: 470px; background: var(--card); backdrop-filter: blur(14px);
       border: 1px solid var(--border); border-radius: 22px; padding: 26px 24px 22px;
-      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.75), 0 0 42px rgba(225, 29, 72, 0.16);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
     }
     .logo-box {
       width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 16px;
       display: flex; align-items: center; justify-content: center;
-      background: rgba(225, 29, 72, 0.16); border: 1px solid rgba(244, 63, 94, 0.38);
-      box-shadow: 0 0 28px rgba(225, 29, 72, 0.35); color: #fb7185; font-size: 24px;
+      background: rgba(225, 29, 72, 0.16); border: 1px solid rgba(244, 63, 94, 0.38); color: #fb7185; font-size: 24px;
     }
     h1 { margin: 0; text-align: center; font-size: 28px; letter-spacing: 0.08em; font-weight: 800; }
     h1 span { color: #f43f5e; }
@@ -64,7 +57,7 @@
       position: relative; display: flex; align-items: center;
       background: var(--input); border: 1px solid var(--border); border-radius: 12px;
     }
-    .field:focus-within { border-color: rgba(244, 63, 94, 0.65); box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.18); }
+    .field:focus-within { border-color: rgba(244, 63, 94, 0.65); }
     .icon-left { padding-left: 13px; color: #64748b; font-size: 14px; user-select: none; }
     .field input, .field select {
       width: 100%; background: transparent; border: 0; outline: none; color: var(--text); font-size: 14px; padding: 12px;
@@ -76,55 +69,63 @@
       width: 100%; margin-top: 14px; padding: 13px 16px; border: 0; border-radius: 12px;
       background: linear-gradient(135deg, #f43f5e, #be123c); color: #fff;
       font-size: 13px; font-weight: 800; letter-spacing: 0.06em; cursor: pointer;
-      box-shadow: 0 10px 30px rgba(225, 29, 72, 0.42);
     }
     .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .tab {
       padding: 10px; border-radius: 12px; border: 1px solid var(--border);
       background: var(--input); color: var(--muted); font-size: 12px; font-weight: 800; cursor: pointer;
     }
-    .tab.active { color: #fff; border-color: rgba(244, 63, 94, 0.65); background: rgba(225, 29, 72, 0.18); }
-    .room-list { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow: auto; margin-top: 8px; }
+    .tab.active { color: #fff; border-color: rgba(244, 63, 94, 0.65); background: rgba(225, 29, 72, 0.2); }
+    .room-list { display: flex; flex-direction: column; gap: 6px; max-height: 165px; overflow: auto; margin-top: 10px; }
     .room-item {
       display: flex; justify-content: space-between; align-items: center;
       padding: 9px 11px; border-radius: 10px; background: var(--input); border: 1px solid var(--border); font-size: 12px;
     }
+    .lobby-players { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip {
+      padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border);
+    }
+    .chip.hunter { border-color: rgba(244, 63, 94, 0.7); color: #fda4af; }
+    .chip.civil { border-color: rgba(56, 189, 248, 0.7); color: #7dd3fc; }
     .status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--muted); }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 10px var(--warn); display: inline-block; margin-right: 6px; }
-    .dot.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
-    .dot.err { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); display: inline-block; margin-right: 6px; }
+    .dot.ok { background: var(--ok); }
+    .dot.err { background: #ef4444; }
     .err-text { color: #fda4af; font-size: 12px; margin-top: 8px; min-height: 16px; }
+
     .side-toggle {
       position: fixed; right: 14px; top: 68px; z-index: 25; display: none;
-      background: rgba(15, 16, 22, 0.92); color: #fff; border: 1px solid var(--border);
+      background: rgba(15, 19, 28, 0.92); color: #fff; border: 1px solid var(--border);
       border-radius: 12px; padding: 9px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
     body.in-game .side-toggle { display: block; }
     .side-panel {
       position: fixed; right: 14px; top: 112px; bottom: 68px; width: 305px; z-index: 25;
       display: none; flex-direction: column; gap: 8px; overflow: auto;
-      background: var(--card); backdrop-filter: blur(16px); border: 1px solid var(--border);
-      border-radius: 16px; padding: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      background: var(--card); backdrop-filter: blur(14px); border: 1px solid var(--border);
+      border-radius: 16px; padding: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
     }
     body.in-game .side-panel.open { display: flex; }
     .player-row {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.03);
+      padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border); font-size: 12px;
     }
-    .player-row.tagged { border-color: rgba(244, 63, 94, 0.55); background: rgba(225, 29, 72, 0.14); }
+    .player-row.tagged { border-color: rgba(244, 63, 94, 0.6); background: rgba(225, 29, 72, 0.14); }
     .mini-btn { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: #e2e8f0; font-size: 11px; cursor: pointer; }
     .tag-btn { padding: 5px 9px; border-radius: 8px; border: 0; font-size: 11px; font-weight: 700; cursor: pointer; color: #fff; background: #e11d48; }
     .tag-btn.undo { background: rgba(148, 163, 184, 0.25); }
+
     .admin-fab {
-      position: fixed; right: 16px; bottom: 16px; z-index: 30; display: flex; align-items: center; gap: 6px;
-      background: rgba(15, 16, 22, 0.94); color: #e2e8f0; border: 1px solid var(--border);
+      position: fixed; right: 16px; bottom: 16px; z-index: 30;
+      background: rgba(15, 19, 28, 0.94); color: #e2e8f0; border: 1px solid var(--border);
       border-radius: 12px; padding: 9px 14px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
     .admin-drawer {
       position: fixed; right: 16px; bottom: 64px; z-index: 30; width: 320px; max-height: 76vh; overflow: auto;
-      display: none; background: var(--card); backdrop-filter: blur(16px); border: 1px solid var(--border);
-      border-radius: 16px; padding: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+      display: none; background: var(--card); backdrop-filter: blur(14px); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72);
     }
     .admin-drawer.open { display: block; }
     .admin-drawer input, .admin-drawer select {
@@ -137,35 +138,63 @@
     }
     .admin-btn.primary { background: linear-gradient(135deg, #f43f5e, #be123c); border: 0; }
     .section-title { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #fda4af; margin-top: 12px; }
+
     .banner {
       position: fixed; left: 50%; top: 68px; transform: translateX(-50%); z-index: 40;
-      display: none; padding: 10px 18px; border-radius: 999px; background: rgba(190, 18, 60, 0.95);
-      color: #fff; font-size: 13px; font-weight: 800; box-shadow: 0 12px 35px rgba(225, 29, 72, 0.55);
+      display: none; padding: 10px 18px; border-radius: 999px; background: rgba(15, 19, 28, 0.95);
+      border: 1px solid rgba(244, 63, 94, 0.6); color: #fff; font-size: 13px; font-weight: 800;
     }
-    .end-modal {
+    .overlay-modal {
       position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
-      background: rgba(5, 5, 8, 0.85); backdrop-filter: blur(8px); padding: 16px;
+      background: rgba(8, 12, 18, 0.86); backdrop-filter: blur(8px); padding: 16px;
+    }
+    .wheel-box {
+      width: 180px; height: 180px; margin: 16px auto; border-radius: 50%;
+      border: 6px solid rgba(244, 63, 94, 0.75);
+      background: conic-gradient(#e11d48 0deg 144deg, #0284c7 144deg 360deg);
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 2.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .wheel-inner {
+      width: 118px; height: 118px; border-radius: 50%; background: #0b1018;
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      font-weight: 800; font-size: 14px; padding: 8px;
     }
   </style>
 </head>
 <body>
   <div id="app">
     <div id="map"></div>
-    <div class="grid-bg"></div>
     <div class="banner" id="banner"></div>
 
-    <div class="end-modal" id="endModal">
+    <!-- ROL ÇARKI MODALI -->
+    <div class="overlay-modal" id="wheelModal">
       <div class="card" style="text-align:center;">
-        <h1>TUR <span>BİTTİ</span></h1>
-        <p class="sub">Sahadaki tüm oyuncular ebelendi.</p>
-        <button class="primary-btn" id="restartRoundBtn" type="button">Yeni Tur Başlat</button>
+        <h1>ROLLER <span>DAĞITILIYOR</span></h1>
+        <div class="sub" id="wheelSub">4 Manhunt / 6 Sivil kuralına göre çark dönüyor...</div>
+        <div class="wheel-box" id="wheelBox">
+          <div class="wheel-inner" id="wheelLabel">ÇARK</div>
+        </div>
+        <div id="myRoleBadge" class="chip" style="display:inline-block;">Bekleniyor...</div>
       </div>
     </div>
 
+    <!-- BİTİŞ EKRANI -->
+    <div class="overlay-modal" id="endModal">
+      <div class="card" style="text-align:center;">
+        <h1 id="winnerTitle">MANHUNT <span>KAZANDI</span></h1>
+        <p class="sub" id="winnerDesc">Tur tamamlandı.</p>
+        <button class="primary-btn" id="restartRoundBtn" type="button">Yeni Tur (Çark + Avans)</button>
+        <button class="admin-btn" id="endToLobbyBtn" type="button">Lobiye Dön</button>
+      </div>
+    </div>
+
+    <!-- OYUN HUD -->
     <div class="hud" id="hud">
       <div style="display:flex;gap:8px;align-items:center;">
         <div class="pill" id="roomBadge">ODA • 0/10</div>
-        <button class="pill" id="lobbyBackBtn" type="button" style="cursor:pointer;">Odalar</button>
+        <div class="pill" id="rolePill">ROL: -</div>
+        <button class="pill" id="roomsModalBtn" type="button" style="cursor:pointer;">Odalar</button>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <div class="pill" id="timerBadge">02:00</div>
@@ -179,6 +208,7 @@
       <div id="playerList" style="display:flex;flex-direction:column;gap:6px;"></div>
     </aside>
 
+    <!-- 1. GİRİŞ -->
     <div class="screen" id="authScreen">
       <div class="card">
         <div class="logo-box">⌖</div>
@@ -219,6 +249,7 @@
       </div>
     </div>
 
+    <!-- 2. SUNUCU KUR / KATIL -->
     <div class="screen hidden" id="lobbyScreen">
       <div class="card">
         <h1>SUNUCU <span>MENÜSÜ</span></h1>
@@ -255,6 +286,28 @@
       </div>
     </div>
 
+    <!-- 3. CANLI LOBİ (OYUN BAŞLAMADAN ÖNCE) -->
+    <div class="screen hidden" id="roomLobbyScreen">
+      <div class="card">
+        <h1>CANLI <span>LOBİ</span></h1>
+        <div class="sub" id="roomLobbyTitle">ODA • 0/10</div>
+        <div class="lobby-players" id="roomLobbyPlayers"></div>
+        <button class="primary-btn" id="startGameBtn" type="button">Çarkı Çevir ve Oyunu Başlat</button>
+        <button class="admin-btn" id="leaveRoomLobbyBtn" type="button">Odadan Ayrıl</button>
+        <div class="err-text" id="roomLobbyErr"></div>
+      </div>
+    </div>
+
+    <!-- AKTİF ODALAR PENCERESİ (OYUN İÇİ "ODALAR" TUŞU) -->
+    <div class="overlay-modal" id="roomsModal">
+      <div class="card">
+        <h1>AKTİF <span>ODALAR</span></h1>
+        <div class="room-list" id="activeRoomsModalList"></div>
+        <button class="admin-btn" id="closeRoomsModalBtn" type="button">Kapat</button>
+      </div>
+    </div>
+
+    <!-- ADMIN PANELİ (YALNIZCA SAHA / OYUNCU / TEST KONTROLÜ) -->
     <button class="admin-fab" type="button" id="adminFab">🛡 Admin</button>
     <div class="admin-drawer" id="adminDrawer">
       <div id="adminLockView">
@@ -283,6 +336,7 @@
         <div class="section-title">ADMIN TEST MENÜSÜ</div>
         <input id="botNickInput" type="text" placeholder="Sahte oyuncu adı (Örn: TestBot)" />
         <button class="admin-btn" type="button" id="spawnBotBtn">Konumuma Sahte Oyuncu Ekle</button>
+        <button class="admin-btn" type="button" id="fillBotsBtn">Botlarla 10'a Tamamla</button>
         <button class="admin-btn" type="button" id="moveBotsBtn">Sahte Oyuncuları Kaydır</button>
         <button class="admin-btn" type="button" id="clearBotsBtn">Sahte Oyuncuları Sil</button>
         <div class="err-text" id="adminRoster"></div>
@@ -293,7 +347,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, get, update, remove, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, set, get, update, remove, onValue, onDisconnect, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const VALID_KEYS = ["HOSKO-2026", "MANHUNT-10", "efeyagız47"];
     const ADMIN_KEY = "ADMIN-2026";
@@ -324,14 +378,14 @@
 
     let isRegisterMode = false, isAdmin = false, currentUserKey = null, currentNick = "", currentRoom = null;
     let myLatLng = null, bestAccuracy = Infinity, pendingJump = null, manualOverride = false, centeredOnce = false;
-    let roomState = {}, roomUnsub = null, lobbyUnsub = null;
-    let markers = {}, circles = {}, lines = {}, watchId = null, lastTaggedSnapshot = "", myTagged = false;
+    let roomState = {}, latestRooms = {}, roomUnsub = null, lobbyUnsub = null, watchId = null;
+    let markers = {}, circles = {}, lines = {}, lastTaggedSnapshot = "", myTagged = false, wheelPlayedSpin = 0;
 
     const keyInput = document.getElementById("keyInput"), nickInput = document.getElementById("nickInput"), passInput = document.getElementById("passInput");
     const modeToggle = document.getElementById("modeToggle"), submitBtn = document.getElementById("submitBtn"), errText = document.getElementById("errText");
-    const authScreen = document.getElementById("authScreen"), lobbyScreen = document.getElementById("lobbyScreen");
+    const authScreen = document.getElementById("authScreen"), lobbyScreen = document.getElementById("lobbyScreen"), roomLobbyScreen = document.getElementById("roomLobbyScreen");
     const gpsDot = document.getElementById("gpsDot"), gpsStatus = document.getElementById("gpsStatus");
-    const roomBadge = document.getElementById("roomBadge"), timerBadge = document.getElementById("timerBadge"), banner = document.getElementById("banner");
+    const roomBadge = document.getElementById("roomBadge"), rolePill = document.getElementById("rolePill"), timerBadge = document.getElementById("timerBadge"), banner = document.getElementById("banner");
 
     const saved = JSON.parse(localStorage.getItem("mh_session") || "{}");
     if (saved.key) keyInput.value = saved.key;
@@ -346,17 +400,9 @@
       document.getElementById("createCodeInput").value = randomCode();
     });
 
-    function beep() {
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator(); osc.type = "triangle"; osc.frequency.value = 660;
-        osc.connect(ctx.destination); osc.start(); setTimeout(() => { osc.stop(); ctx.close(); }, 180);
-      } catch {}
-    }
-
     function showBanner(msg) {
-      banner.textContent = msg; banner.style.display = "block"; beep();
-      clearTimeout(showBanner._t); showBanner._t = setTimeout(() => { banner.style.display = "none"; }, 3200);
+      banner.textContent = msg; banner.style.display = "block";
+      clearTimeout(showBanner._t); showBanner._t = setTimeout(() => { banner.style.display = "none"; }, 3000);
     }
 
     function distMeters(a, b) {
@@ -396,7 +442,7 @@
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
       watchId = navigator.geolocation.watchPosition(
         applyPos,
-        (err) => setGpsState("err", err.code === 1 ? "Konum izni reddedildi" : `GPS hatası (kod ${err.code})`),
+        (err) => setGpsState("err", err.code === 1 ? "Konum izni reddedildi" : `GPS hatası (${err.code})`),
         { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
       );
     }
@@ -407,12 +453,11 @@
       const next = [lat, lng];
       const isWeak = accuracy > 150;
 
-      // Ani sıçrama filtresi: önceki konumdan >800m sapmışsa 2. doğrulama gelmeden basma
       if (myLatLng && distMeters(myLatLng, next) > 800 && accuracy > bestAccuracy * 1.5) {
         const sameAsPending = pendingJump && distMeters(pendingJump, next) < 120;
         pendingJump = next;
         if (!sameAsPending) {
-          setGpsState("err", `Sapma engellendi (±${Math.round(accuracy)}m)`);
+          setGpsState("err", `Sapma süzüldü (±${Math.round(accuracy)}m)`);
           return;
         }
       }
@@ -424,25 +469,13 @@
         if (!centeredOnce) { map.setView(myLatLng, 17); centeredOnce = true; }
       }
 
-      if (isWeak) {
-        setGpsState("err", `IP/Zayıf (±${Math.round(accuracy)}m) • Harita açık`);
-      } else {
-        setGpsState("ok", myTagged ? "Ebelendi • GPS gizli" : `GPS Aktif (±${Math.round(accuracy)}m)`);
-      }
-
-      if (currentRoom && currentUserKey && !myTagged && !isWeak) {
-        await update(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`), {
-          lat: myLatLng[0], lng: myLatLng[1], accuracy, mode: "gps", updatedAt: Date.now()
-        });
+      setGpsState(isWeak ? "err" : "ok", isWeak ? `Zayıf sinyal (±${Math.round(accuracy)}m)` : (myTagged ? "Ebelendi • GPS gizli" : `GPS Aktif (±${Math.round(accuracy)}m)`));
+      if (currentRoom && currentUserKey && !myTagged && roomState.meta?.status === "playing") {
+        await update(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`), { lat: myLatLng[0], lng: myLatLng[1], accuracy, updatedAt: Date.now() });
       }
     }
 
-    document.getElementById("retryGpsBtn").addEventListener("click", () => {
-      manualOverride = false;
-      bestAccuracy = Infinity;
-      centeredOnce = false;
-      requestGps();
-    });
+    document.getElementById("retryGpsBtn").addEventListener("click", () => { manualOverride = false; bestAccuracy = Infinity; centeredOnce = false; requestGps(); });
     requestGps();
 
     submitBtn.addEventListener("click", async () => {
@@ -466,29 +499,44 @@
         }
         currentUserKey = safeId; currentNick = nick;
         localStorage.setItem("mh_session", JSON.stringify({ key: accessKey, nick }));
-        openLobby();
+        openLobbyMenu();
       } catch {
         errText.textContent = "Firebase bağlantısı reddedildi.";
       }
     });
 
-    function openLobby() {
+    function renderRoomsList(container, rooms) {
+      const active = Object.entries(rooms || {}).filter(([, r]) => Object.keys(r?.players || {}).length > 0);
+      if (!active.length) {
+        container.innerHTML = `<div style="color:var(--muted);font-size:12px;padding:8px 2px;">Şu an aktif olarak oda gözükmemekte</div>`;
+        return;
+      }
+      container.innerHTML = "";
+      active.forEach(([code, r]) => {
+        const count = Object.keys(r.players || {}).length;
+        const st = r.meta?.status === "playing" ? "OYUNDA" : "LOBİ";
+        const row = document.createElement("div");
+        row.className = "room-item";
+        row.innerHTML = `<span><strong>${code}</strong> • ${count}/${MAX_PLAYERS} • ${st}</span><button class="mini-btn" data-join="${code}">Katıl</button>`;
+        container.appendChild(row);
+      });
+      container.querySelectorAll("[data-join]").forEach((b) => b.addEventListener("click", async () => {
+        document.getElementById("roomsModal").style.display = "none";
+        await enterRoomLobby(b.dataset.join);
+      }));
+    }
+
+    function openLobbyMenu() {
       document.body.classList.remove("in-game");
-      authScreen.classList.add("hidden"); lobbyScreen.classList.remove("hidden");
+      authScreen.classList.add("hidden"); roomLobbyScreen.classList.add("hidden"); lobbyScreen.classList.remove("hidden");
       document.getElementById("lobbyUserSub").textContent = `Oyuncu: ${currentNick}`;
-      setTimeout(() => map.invalidateSize(), 60);
       if (lobbyUnsub) { lobbyUnsub(); lobbyUnsub = null; }
       lobbyUnsub = onValue(ref(db, "rooms"), (snap) => {
-        const rooms = snap.val() || {}, list = document.getElementById("roomList"), codes = Object.keys(rooms);
-        list.innerHTML = codes.length ? "" : `<div style="color:var(--muted);font-size:12px;">Açık sunucu yok. Sağdaki sekmeden kur.</div>`;
-        codes.forEach((code) => {
-          const count = Object.keys(rooms[code]?.players || {}).length;
-          const row = document.createElement("div");
-          row.className = "room-item";
-          row.innerHTML = `<span><strong>${code}</strong> • ${count}/${MAX_PLAYERS}</span><button class="mini-btn" data-join="${code}">Katıl</button>`;
-          list.appendChild(row);
-        });
-        list.querySelectorAll("[data-join]").forEach((b) => b.addEventListener("click", () => joinRoom(b.dataset.join)));
+        latestRooms = snap.val() || {};
+        renderRoomsList(document.getElementById("roomList"), latestRooms);
+        if (document.getElementById("roomsModal").style.display === "flex") {
+          renderRoomsList(document.getElementById("activeRoomsModalList"), latestRooms);
+        }
       });
     }
 
@@ -504,60 +552,101 @@
     document.getElementById("joinRoomBtn").addEventListener("click", () => {
       const code = (document.getElementById("joinCodeInput").value || "").trim().toUpperCase();
       if (code.length < 3) return (document.getElementById("lobbyErr").textContent = "6 haneli oda kodu gir.");
-      joinRoom(code);
+      enterRoomLobby(code);
     });
 
     document.getElementById("createRoomBtn").addEventListener("click", async () => {
       const code = (document.getElementById("createCodeInput").value || "").trim().toUpperCase();
       const sec = Math.max(0, Math.min(600, Number(document.getElementById("headStartSecInput").value) || 120));
       if (code.length < 3) return (document.getElementById("lobbyErr").textContent = "Kod en az 3 karakter olmalı.");
-      await update(ref(db, `rooms/${code}/meta`), { host: currentNick, createdAt: Date.now(), headStartUntil: sec ? Date.now() + sec * 1000 : 0 });
-      joinRoom(code);
+      await set(ref(db, `rooms/${code}/meta`), {
+        hostId: currentUserKey, host: currentNick, status: "lobby",
+        headStartSec: sec, headStartUntil: 0, spinId: 0, createdAt: Date.now()
+      });
+      await enterRoomLobby(code);
     });
 
-    async function joinRoom(code) {
+    async function cleanupRoomIfEmpty(code) {
+      if (!code) return;
+      const snap = await get(ref(db, `rooms/${code}/players`));
+      if (!snap.exists() || Object.keys(snap.val() || {}).length === 0) {
+        await remove(ref(db, `rooms/${code}`));
+      }
+    }
+
+    async function enterRoomLobby(code) {
       document.getElementById("lobbyErr").textContent = "";
+      const metaSnap = await get(ref(db, `rooms/${code}/meta`));
+      if (!metaSnap.exists()) return (document.getElementById("lobbyErr").textContent = "Bu oda bulunamadı veya kapanmış.");
+
       const tx = await runTransaction(ref(db, `rooms/${code}/players`), (curr) => {
         const players = curr || {};
         if (!players[currentUserKey] && Object.keys(players).length >= MAX_PLAYERS) return;
         players[currentUserKey] = {
-          ...(players[currentUserKey] || {}), nick: currentNick, tagged: false, updatedAt: Date.now(),
-          ...(myLatLng ? { lat: myLatLng[0], lng: myLatLng[1], accuracy: bestAccuracy === Infinity ? 50 : bestAccuracy } : {})
+          ...(players[currentUserKey] || {}), nick: currentNick, role: null, tagged: false, updatedAt: Date.now(),
+          ...(myLatLng ? { lat: myLatLng[0], lng: myLatLng[1], accuracy: bestAccuracy === Infinity ? 40 : bestAccuracy } : {})
         };
         return players;
       });
       if (!tx.committed) return (document.getElementById("lobbyErr").textContent = "Sunucu dolu (10/10).");
 
-      if (currentRoom && currentRoom !== code) remove(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`));
+      if (currentRoom && currentRoom !== code) {
+        await remove(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`));
+        await cleanupRoomIfEmpty(currentRoom);
+      }
       currentRoom = code;
-      if (lobbyUnsub) { lobbyUnsub(); lobbyUnsub = null; }
+      onDisconnect(ref(db, `rooms/${code}/players/${currentUserKey}`)).remove();
+
       clearMapLayers();
-      lobbyScreen.classList.add("hidden"); document.body.classList.add("in-game");
-      setTimeout(() => map.invalidateSize(), 60);
-      watchRoom(code); requestGps();
+      lobbyScreen.classList.add("hidden");
+      watchRoom(code);
     }
 
-    function clearMapLayers() {
-      Object.values(markers).forEach((m) => map.removeLayer(m)); markers = {};
-      Object.values(circles).forEach((c) => map.removeLayer(c)); circles = {};
-      Object.values(lines).forEach((l) => map.removeLayer(l)); lines = {};
+    function assignRoles(playerIds) {
+      const shuffled = [...playerIds].sort(() => Math.random() - 0.5);
+      const hunterCount = shuffled.length >= 10 ? 4 : Math.max(1, Math.round(shuffled.length * 0.4));
+      const roles = {};
+      shuffled.forEach((id, i) => { roles[id] = i < hunterCount ? "manhunt" : "sivil"; });
+      return roles;
     }
 
-    document.getElementById("lobbyBackBtn").addEventListener("click", () => {
-      if (currentRoom && currentUserKey) remove(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`));
-      currentRoom = null;
-      if (roomUnsub) { roomUnsub(); roomUnsub = null; }
-      clearMapLayers(); openLobby();
+    document.getElementById("startGameBtn").addEventListener("click", async () => {
+      if (!currentRoom) return;
+      const players = roomState.players || {}, ids = Object.keys(players);
+      if (ids.length < 2) return (document.getElementById("roomLobbyErr").textContent = "En az 2 oyuncu gerekli.");
+      const roles = assignRoles(ids);
+      const patch = {};
+      ids.forEach((id) => { patch[`players/${id}/role`] = roles[id]; patch[`players/${id}/tagged`] = false; patch[`players/${id}/taggedBy`] = null; });
+      const headSec = roomState.meta?.headStartSec ?? 120;
+      const spinId = (roomState.meta?.spinId || 0) + 1;
+      patch["meta/status"] = "spinning";
+      patch["meta/spinId"] = spinId;
+      patch["meta/headStartUntil"] = Date.now() + headSec * 1000;
+      patch["meta/winner"] = null;
+      await update(ref(db, `rooms/${currentRoom}`), patch);
+      setTimeout(async () => {
+        if (currentRoom) await update(ref(db, `rooms/${currentRoom}/meta`), { status: "playing" });
+      }, 2600);
     });
+
+    document.getElementById("leaveRoomLobbyBtn").addEventListener("click", async () => {
+      const prev = currentRoom; currentRoom = null;
+      if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+      if (prev && currentUserKey) { await remove(ref(db, `rooms/${prev}/players/${currentUserKey}`)); await cleanupRoomIfEmpty(prev); }
+      openLobbyMenu();
+    });
+
+    document.getElementById("roomsModalBtn").addEventListener("click", () => {
+      renderRoomsList(document.getElementById("activeRoomsModalList"), latestRooms);
+      document.getElementById("roomsModal").style.display = "flex";
+    });
+    document.getElementById("closeRoomsModalBtn").addEventListener("click", () => { document.getElementById("roomsModal").style.display = "none"; });
 
     window.addEventListener("beforeunload", () => {
       if (currentRoom && currentUserKey) remove(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`));
     });
 
-    document.getElementById("centerBtn").addEventListener("click", () => {
-      requestGps();
-      if (myLatLng) map.setView(myLatLng, 17);
-    });
+    document.getElementById("centerBtn").addEventListener("click", () => { requestGps(); if (myLatLng) map.setView(myLatLng, 17); });
     document.getElementById("sideToggle").addEventListener("click", () => document.getElementById("sidePanel").classList.toggle("open"));
 
     const adminDrawer = document.getElementById("adminDrawer");
@@ -577,17 +666,13 @@
 
     document.getElementById("setManualPosBtn").addEventListener("click", async () => {
       if (!isAdmin) return;
-      const lat = Number(document.getElementById("manualLatInput").value);
-      const lng = Number(document.getElementById("manualLngInput").value);
+      const lat = Number(document.getElementById("manualLatInput").value), lng = Number(document.getElementById("manualLngInput").value);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
       manualOverride = true;
       if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
-      myLatLng = [lat, lng]; bestAccuracy = 5;
-      map.setView(myLatLng, 17);
+      myLatLng = [lat, lng]; bestAccuracy = 5; map.setView(myLatLng, 17);
       setGpsState("ok", `Manuel Sabit (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
-      if (currentRoom && currentUserKey) {
-        await update(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`), { lat, lng, accuracy: 5, mode: "manual", updatedAt: Date.now() });
-      }
+      if (currentRoom && currentUserKey) await update(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`), { lat, lng, accuracy: 5, updatedAt: Date.now() });
     });
 
     document.getElementById("startHeadStartBtn").addEventListener("click", () => isAdmin && currentRoom && update(ref(db, `rooms/${currentRoom}/meta`), { headStartUntil: Date.now() + 120_000 }));
@@ -597,7 +682,7 @@
 
     document.getElementById("kickPlayerBtn").addEventListener("click", async () => {
       const id = document.getElementById("targetPlayerSelect").value;
-      if (isAdmin && currentRoom && id) await remove(ref(db, `rooms/${currentRoom}/players/${id}`));
+      if (isAdmin && currentRoom && id) { await remove(ref(db, `rooms/${currentRoom}/players/${id}`)); await cleanupRoomIfEmpty(currentRoom); }
     });
 
     document.getElementById("moveTargetToMeBtn").addEventListener("click", async () => {
@@ -612,12 +697,26 @@
       const name = (document.getElementById("botNickInput").value || "").trim() || ("Bot_" + Math.floor(Math.random() * 90 + 10));
       const id = "bot_" + Date.now().toString(36);
       const tx = await runTransaction(ref(db, `rooms/${currentRoom}/players`), (curr) => {
-        const players = curr || {};
-        if (Object.keys(players).length >= MAX_PLAYERS) return;
-        players[id] = { nick: name, isBot: true, tagged: false, lat: base[0] + (Math.random() - 0.5) * 0.002, lng: base[1] + (Math.random() - 0.5) * 0.002, accuracy: 10, updatedAt: Date.now() };
-        return players;
+        const p = curr || {};
+        if (Object.keys(p).length >= MAX_PLAYERS) return;
+        p[id] = { nick: name, isBot: true, role: "sivil", tagged: false, lat: base[0] + (Math.random() - 0.5) * 0.002, lng: base[1] + (Math.random() - 0.5) * 0.002, accuracy: 12, updatedAt: Date.now() };
+        return p;
       });
       if (!tx.committed) showBanner("Saha dolu (10/10)");
+    });
+
+    document.getElementById("fillBotsBtn").addEventListener("click", async () => {
+      if (!isAdmin || !currentRoom) return;
+      const currCount = Object.keys(roomState.players || {}).length;
+      const names = ["Atlas_Bot", "Mira_Bot", "Lodos_Bot", "Kaya_Bot", "Sarp_Bot", "Rüzgar_Bot", "Ege_Bot", "Ada_Bot", "Kuzey_Bot"];
+      const base = myLatLng || [41.066, 28.912];
+      for (let i = currCount; i < MAX_PLAYERS; i++) {
+        const id = "bot_" + i + "_" + Date.now().toString(36).slice(-3);
+        await set(ref(db, `rooms/${currentRoom}/players/${id}`), {
+          nick: names[i % names.length], isBot: true, role: "sivil", tagged: false,
+          lat: base[0] + (Math.random() - 0.5) * 0.003, lng: base[1] + (Math.random() - 0.5) * 0.003, accuracy: 12, updatedAt: Date.now()
+        });
+      }
     });
 
     document.getElementById("moveBotsBtn").addEventListener("click", async () => {
@@ -637,19 +736,38 @@
     });
 
     document.getElementById("restartRoundBtn").addEventListener("click", async () => {
-      if (!isAdmin || !currentRoom) return showBanner("Yeni turu sadece Admin başlatabilir");
-      for (const [id] of Object.entries(roomState.players || {})) {
-        await update(ref(db, `rooms/${currentRoom}/players/${id}`), { tagged: false, taggedBy: null });
-      }
-      await update(ref(db, `rooms/${currentRoom}/meta`), { headStartUntil: Date.now() + 120_000 });
-      document.getElementById("endModal").style.display = "none";
+      if (!currentRoom) return;
+      const ids = Object.keys(roomState.players || {});
+      const roles = assignRoles(ids);
+      const patch = {};
+      ids.forEach((id) => { patch[`players/${id}/role`] = roles[id]; patch[`players/${id}/tagged`] = false; patch[`players/${id}/taggedBy`] = null; });
+      patch["meta/status"] = "spinning";
+      patch["meta/spinId"] = (roomState.meta?.spinId || 0) + 1;
+      patch["meta/headStartUntil"] = Date.now() + (roomState.meta?.headStartSec ?? 120) * 1000;
+      patch["meta/winner"] = null;
+      await update(ref(db, `rooms/${currentRoom}`), patch);
+      setTimeout(async () => { if (currentRoom) await update(ref(db, `rooms/${currentRoom}/meta`), { status: "playing" }); }, 2600);
     });
+
+    document.getElementById("endToLobbyBtn").addEventListener("click", async () => {
+      document.getElementById("endModal").style.display = "none";
+      if (currentRoom) await update(ref(db, `rooms/${currentRoom}/meta`), { status: "lobby", winner: null });
+    });
+
+    function clearMapLayers() {
+      Object.values(markers).forEach((m) => map.removeLayer(m)); markers = {};
+      Object.values(circles).forEach((c) => map.removeLayer(c)); circles = {};
+      Object.values(lines).forEach((l) => map.removeLayer(l)); lines = {};
+    }
 
     function renderSideAndRoster() {
       const players = roomState.players || {}, entries = Object.entries(players);
       roomBadge.textContent = `${currentRoom || "ODA"} • ${entries.length}/${MAX_PLAYERS}`;
+      const myRole = players[currentUserKey]?.role;
+      rolePill.textContent = myRole === "manhunt" ? "ROL: MANHUNT" : (myRole === "sivil" ? "ROL: SİVİL" : "ROL: -");
+
       const listEl = document.getElementById("playerList");
-      const signature = JSON.stringify({ isAdmin, list: entries.map(([id, p]) => [id, p.nick, p.tagged, p.lat, p.lng, myLatLng]) });
+      const signature = JSON.stringify({ isAdmin, list: entries.map(([id, p]) => [id, p.nick, p.role, p.tagged, p.lat, p.lng, myLatLng]) });
       if (listEl.dataset.sig !== signature) {
         listEl.dataset.sig = signature;
         listEl.innerHTML = entries.length ? "" : `<div style="color:var(--muted);font-size:12px;">Sahada oyuncu yok</div>`;
@@ -661,7 +779,7 @@
             ? `<button class="tag-btn ${p.tagged ? "undo" : ""}" data-t="${id}">${p.tagged ? "Geri" : "Ebele"}</button>`
             : `<span style="color:var(--muted);font-size:11px;">${p.tagged ? "Ebelendi" : "Aktif"}</span>`;
           row.innerHTML = `
-            <div><strong>${p.nick || id}</strong> ${p.tagged ? "• EBELEDİ" : ""}<br/><span style="color:var(--muted);">${d !== null ? d + "m" : (p.tagged ? "GPS gizli" : "GPS yok")}</span></div>
+            <div><strong>${p.nick || id}</strong> [${p.role === "manhunt" ? "AVCI" : "SİVİL"}] ${p.tagged ? "• EBELEDİ" : ""}<br/><span style="color:var(--muted);">${d !== null ? d + "m" : (p.tagged ? "GPS gizli" : "GPS yok")}</span></div>
             <div style="display:flex;gap:4px;align-items:center;"><button class="mini-btn" data-f="${id}">📍</button>${actionHtml}</div>`;
           listEl.appendChild(row);
         });
@@ -675,26 +793,87 @@
           await update(ref(db, `rooms/${currentRoom}/players/${id}`), { tagged: nextTagged, taggedBy: nextTagged ? "Admin" : null, ...(nextTagged ? { lat: null, lng: null } : {}) });
         }));
       }
+
       if (isAdmin) {
         const sel = document.getElementById("targetPlayerSelect"), prev = sel.value;
         sel.innerHTML = entries.map(([id, p]) => `<option value="${id}">${p.nick || id}</option>`).join("");
         if (prev && players[prev]) sel.value = prev;
-        document.getElementById("adminRoster").textContent = entries.map(([, p]) => `${p.nick}${p.isBot ? "[BOT]" : ""}${p.tagged ? "★" : ""}`).join(" • ") || "Oyuncu yok";
+        document.getElementById("adminRoster").textContent = entries.map(([, p]) => `${p.nick}(${p.role === "manhunt" ? "A" : "S"})${p.tagged ? "★" : ""}`).join(" • ") || "Oyuncu yok";
       }
-      const allTagged = entries.length >= 2 && entries.every(([, p]) => p.tagged);
-      document.getElementById("endModal").style.display = allTagged ? "flex" : "none";
+
+      const civils = entries.filter(([, p]) => p.role !== "manhunt");
+      if (roomState.meta?.status === "playing" && civils.length > 0 && civils.every(([, p]) => p.tagged)) {
+        update(ref(db, `rooms/${currentRoom}/meta`), { status: "ended", winner: "manhunt" });
+      }
+    }
+
+    function playWheel(spinId, myRole) {
+      if (!spinId || spinId === wheelPlayedSpin) return;
+      wheelPlayedSpin = spinId;
+      const modal = document.getElementById("wheelModal"), box = document.getElementById("wheelBox"), label = document.getElementById("wheelLabel"), badge = document.getElementById("myRoleBadge");
+      modal.style.display = "flex";
+      label.textContent = "DÖNÜYOR";
+      badge.textContent = "Rolün belirleniyor...";
+      box.style.transform = `rotate(${spinId * 1440 + (myRole === "manhunt" ? 60 : 240)}deg)`;
+      setTimeout(() => {
+        label.textContent = myRole === "manhunt" ? "MANHUNT" : "SİVİL";
+        badge.textContent = myRole === "manhunt" ? "Sen AVCISIN — Sivilleri ebele!" : "Sen SİVİLSİN — Saklan ve hayatta kal!";
+        badge.className = "chip " + (myRole === "manhunt" ? "hunter" : "civil");
+      }, 2200);
     }
 
     function watchRoom(code) {
       if (roomUnsub) { roomUnsub(); roomUnsub = null; }
       roomUnsub = onValue(ref(db, `rooms/${code}`), (snap) => {
-        roomState = snap.val() || {};
-        const players = roomState.players || {};
+        const val = snap.val();
+        if (!val || !val.players || Object.keys(val.players).length === 0) {
+          currentRoom = null; clearMapLayers(); openLobbyMenu(); return;
+        }
+        roomState = val;
+        const players = roomState.players || {}, status = roomState.meta?.status || "lobby";
         if (currentUserKey && !players[currentUserKey]) {
-          currentRoom = null; clearMapLayers(); openLobby();
+          currentRoom = null; clearMapLayers(); openLobbyMenu();
           document.getElementById("lobbyErr").textContent = "Sunucudan çıkarıldın."; return;
         }
         myTagged = Boolean(players[currentUserKey]?.tagged);
+
+        if (status === "lobby") {
+          document.body.classList.remove("in-game");
+          document.getElementById("endModal").style.display = "none";
+          document.getElementById("wheelModal").style.display = "none";
+          roomLobbyScreen.classList.remove("hidden");
+          document.getElementById("roomLobbyTitle").textContent = `ODA ${code} • ${Object.keys(players).length}/${MAX_PLAYERS}`;
+          const chips = document.getElementById("roomLobbyPlayers");
+          chips.innerHTML = "";
+          Object.entries(players).forEach(([id, p]) => {
+            const c = document.createElement("span");
+            c.className = "chip";
+            c.textContent = `${p.nick}${id === roomState.meta?.hostId ? " (SAHİP)" : ""}`;
+            chips.appendChild(c);
+          });
+          return;
+        }
+
+        roomLobbyScreen.classList.add("hidden");
+        document.body.classList.add("in-game");
+        setTimeout(() => map.invalidateSize(), 60);
+
+        if (status === "spinning") {
+          playWheel(roomState.meta?.spinId, players[currentUserKey]?.role);
+        } else {
+          document.getElementById("wheelModal").style.display = "none";
+        }
+
+        const endModal = document.getElementById("endModal");
+        if (status === "ended") {
+          const w = roomState.meta?.winner || "sivil";
+          document.getElementById("winnerTitle").innerHTML = w === "manhunt" ? "MANHUNT <span>KAZANDI</span>" : "SİVİL <span>KAZANDI</span>";
+          document.getElementById("winnerDesc").textContent = w === "manhunt" ? "Tüm siviller ebelendi." : "Süre doldu, hayatta kalan siviller kazandı.";
+          endModal.style.display = "flex";
+        } else {
+          endModal.style.display = "none";
+        }
+
         const taggedNames = Object.values(players).filter((p) => p.tagged).map((p) => p.nick).sort().join(",");
         if (taggedNames && taggedNames !== lastTaggedSnapshot) showBanner(`EBELE: ${taggedNames.split(",").pop()} yakalandı!`);
         lastTaggedSnapshot = taggedNames;
@@ -710,19 +889,19 @@
         });
         Object.entries(players).forEach(([id, p]) => {
           if (p.tagged || typeof p.lat !== "number" || typeof p.lng !== "number") return;
-          const color = id === currentUserKey ? "#f43f5e" : "#fb7185";
+          const color = p.role === "manhunt" ? "#e11d48" : "#0284c7";
           if (!markers[id]) {
-            markers[id] = L.circleMarker([p.lat, p.lng], { radius: id === currentUserKey ? 10 : 8, color: "#fff1f2", weight: 2, fillColor: color, fillOpacity: 0.95 })
+            markers[id] = L.circleMarker([p.lat, p.lng], { radius: id === currentUserKey ? 10 : 8, color: "#ffffff", weight: 2, fillColor: color, fillOpacity: 0.95 })
               .addTo(map).bindTooltip(p.nick || id, { permanent: true, direction: "top" });
           } else markers[id].setLatLng([p.lat, p.lng]).setStyle({ fillColor: color });
           if (typeof p.accuracy === "number") {
-            const r = Math.min(p.accuracy, 200);
+            const r = Math.min(p.accuracy, 150);
             if (!circles[id]) circles[id] = L.circle([p.lat, p.lng], { radius: r, color, weight: 1, fillColor: color, fillOpacity: 0.14 }).addTo(map);
             else circles[id].setLatLng([p.lat, p.lng]).setRadius(r);
           }
           if (id !== currentUserKey && myLatLng) {
             const pts = [myLatLng, [p.lat, p.lng]];
-            if (!lines[id]) lines[id] = L.polyline(pts, { color: "#f43f5e", weight: 1.5, dashArray: "5,6", opacity: 0.65 }).addTo(map);
+            if (!lines[id]) lines[id] = L.polyline(pts, { color, weight: 1.5, dashArray: "5,6", opacity: 0.65 }).addTo(map);
             else lines[id].setLatLngs(pts);
           }
         });
@@ -730,8 +909,8 @@
     }
 
     setInterval(() => {
+      if (roomState.meta?.status !== "playing") { timerBadge.textContent = "02:00"; return; }
       const until = roomState.meta?.headStartUntil || 0;
-      if (!until) { timerBadge.textContent = "02:00"; return; }
       const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
       timerBadge.textContent = left > 0 ? `AVANS ${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}` : "AKTİF";
     }, 500);
