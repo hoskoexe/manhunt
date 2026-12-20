@@ -1069,13 +1069,13 @@ function requestGps() {
   watchId = navigator.geolocation.watchPosition(
     (pos) => {
       const coords = [pos.coords.latitude, pos.coords.longitude];
-      const acc = pos.coords.accuracy || 30;
-      if (acc > 300) return;
+      const acc = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : 999;
+      if (acc > 150) return;
 
-      applyPos(coords[0], coords[1], acc);
+      applyPos({ coords: { latitude: coords[0], longitude: coords[1], accuracy: acc } });
       setLivePosUi(true, `GPS canlı (±${Math.round(acc)}m)`);
 
-      if (Date.now() - lastGpsPushAt >= 1200) {
+      if (Date.now() - lastGpsPushAt >= 2500) {
         pushLiveLocation(coords, acc);
       }
 
@@ -1105,6 +1105,72 @@ function requestGps() {
   );
 }
 
+(() => {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return;
+
+  let lastAccepted = null; // { lat, lng, ts }
+  let lastForceRefresh = 0;
+
+  function distMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const toRad = (d) => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  // Ekrana dönünce veya kilit açılınca tek seferlik taze koordinat çek
+  function forceFreshFix() {
+    const now = Date.now();
+    if (now - lastForceRefresh < 4000) return;
+    lastForceRefresh = now;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords || {};
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+        const acc = Number.isFinite(accuracy) ? accuracy : 999;
+        if (typeof applyPos === "function") {
+          applyPos({ coords: { latitude, longitude, accuracy: acc } });
+        }
+        if (typeof pushLiveLocation === "function") {
+          pushLiveLocation([latitude, longitude], acc);
+        }
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }
+    );
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") forceFreshFix();
+  });
+  window.addEventListener("focus", forceFreshFix);
+
+  // Uzun süre (12sn+) güncelleme gelmezse 250m'ye kadar olan okumayı donmayı kırmak için kabul et
+  const origPush = typeof pushLiveLocation === "function" ? pushLiveLocation : null;
+  if (origPush && !origPush.__moveGuard) {
+    window.pushLiveLocation = function (coords, acc) {
+      const now = Date.now();
+      const lat = Number(coords?.[0]);
+      const lng = Number(coords?.[1]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      const staleTooLong = !lastAccepted || now - lastAccepted.ts > 12000;
+      const movedEnough =
+        lastAccepted && distMeters(lastAccepted.lat, lastAccepted.lng, lat, lng) > 25;
+
+      if (acc > 250 && !staleTooLong) return;
+      if (acc > 150 && !staleTooLong && !movedEnough) return;
+
+      lastAccepted = { lat, lng, ts: now };
+      return origPush(coords, acc);
+    };
+    window.pushLiveLocation.__moveGuard = true;
+  }
+})();
 
     async function applyPos(pos) {
      const coords = pos && pos.coords ? pos.coords : pos;
