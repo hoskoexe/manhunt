@@ -3,164 +3,225 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <meta name="theme-color" content="#090305" />
+  <meta name="theme-color" content="#07070b" />
   <title>MANHUNT</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
-      --bg: #090305;
-      --panel: rgba(24, 6, 10, 0.78);
-      --border: rgba(244, 63, 94, 0.34);
-      --text: #fff1f2;
-      --muted: #fda4af;
-      --crimson: #e11d48;
-      --crimson-glow: rgba(225, 29, 72, 0.55);
+      --bg: #07070b; --card: rgba(15, 16, 22, 0.94); --input: rgba(10, 11, 16, 0.96);
+      --border: rgba(255, 255, 255, 0.09); --text: #f8fafc; --muted: #94a3b8;
+      --rose: #e11d48; --warn: #f59e0b; --ok: #22c55e;
     }
     * { box-sizing: border-box; }
     html, body, #app, #map {
       width: 100%; height: 100%; margin: 0; padding: 0;
       background: var(--bg); color: var(--text);
-      font-family: system-ui, -apple-system, sans-serif; overflow: hidden;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow: hidden;
     }
-    #map {
-      position: fixed; inset: 0; z-index: 1;
-      filter: hue-rotate(-14deg) saturate(1.45) contrast(1.18) brightness(0.72);
-    }
+    #map { position: fixed; inset: 0; z-index: 1; filter: hue-rotate(-14deg) saturate(1.35) contrast(1.15) brightness(0.66); }
     .leaflet-control-attribution { display: none !important; }
-
-    .red-bg {
+    .grid-bg {
       position: fixed; inset: 0; z-index: 2; pointer-events: none;
       background:
-        radial-gradient(circle at 50% 45%, rgba(225, 29, 72, 0.24), transparent 58%),
-        repeating-linear-gradient(0deg, rgba(251, 113, 133, 0.05) 0 1px, transparent 1px 36px),
-        repeating-linear-gradient(90deg, rgba(251, 113, 133, 0.05) 0 1px, transparent 1px 36px),
-        linear-gradient(180deg, rgba(16, 2, 6, 0.55), rgba(6, 1, 3, 0.85));
-      animation: bgPulse 4.5s ease-in-out infinite;
+        radial-gradient(circle at 50% 35%, rgba(225, 29, 72, 0.14), transparent 55%),
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 44px),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 44px),
+        linear-gradient(180deg, rgba(7, 7, 11, 0.65), rgba(5, 5, 8, 0.92));
     }
-    @keyframes bgPulse {
-      0%, 100% { filter: brightness(0.92); }
-      50% { filter: brightness(1.18); }
-    }
-
-    .radar-wrap {
-      position: fixed; inset: 0; z-index: 3; pointer-events: none;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .radar-ring {
-      position: absolute; border-radius: 50%;
-      border: 1px solid rgba(244, 63, 94, 0.22);
-      box-shadow: inset 0 0 28px rgba(225, 29, 72, 0.12);
-    }
-    .r1 { width: 32vmax; height: 32vmax; }
-    .r2 { width: 64vmax; height: 64vmax; }
-    .r3 { width: 98vmax; height: 98vmax; animation: ringPing 4s ease-out infinite; }
-    @keyframes ringPing {
-      0% { transform: scale(0.75); opacity: 0.7; }
-      100% { transform: scale(1.15); opacity: 0; }
-    }
-    .radar-sweep {
-      position: absolute;
-      width: 150vmax; height: 150vmax; border-radius: 50%;
-      background: conic-gradient(
-        from 0deg,
-        rgba(244, 63, 94, 0.42) 0deg,
-        rgba(225, 29, 72, 0.14) 48deg,
-        transparent 95deg,
-        transparent 360deg
-      );
-      animation: sweepSpin 5.5s linear infinite;
-      mix-blend-mode: screen;
-    }
-    @keyframes sweepSpin { to { transform: rotate(360deg); } }
-
     .hud {
       position: fixed; top: 14px; left: 14px; right: 14px; z-index: 12;
-      display: none; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      pointer-events: none;
+      display: none; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; pointer-events: none;
     }
-    .hud-right { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
     .pill {
-      pointer-events: auto;
-      background: var(--panel); backdrop-filter: blur(14px);
-      border: 1px solid var(--border); border-radius: 999px;
-      padding: 9px 15px; font-size: 13px; font-weight: 600; letter-spacing: 0.05em;
-      box-shadow: 0 0 24px rgba(225, 29, 72, 0.22);
+      pointer-events: auto; background: rgba(15, 16, 22, 0.92); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 999px; padding: 9px 14px; font-size: 13px; font-weight: 600; color: var(--text);
     }
-    .pill.live { border-color: #fb7185; box-shadow: 0 0 26px var(--crimson-glow); }
-
-    .overlay {
-      position: fixed; inset: 0; z-index: 20;
-      display: flex; align-items: center; justify-content: center; padding: 16px;
-      background: radial-gradient(circle at center, rgba(190, 18, 60, 0.16), rgba(5, 1, 3, 0.84) 72%);
-      backdrop-filter: blur(8px);
+    .auth-wrap {
+      position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px;
     }
     .card {
-      width: 100%; max-width: 440px;
-      background: var(--panel); backdrop-filter: blur(16px);
-      border: 1px solid var(--border); border-radius: 20px; padding: 24px;
-      box-shadow: 0 0 48px rgba(225, 29, 72, 0.28), 0 24px 60px rgba(0, 0, 0, 0.65);
+      width: 100%; max-width: 440px; background: var(--card); backdrop-filter: blur(16px);
+      border: 1px solid var(--border); border-radius: 22px; padding: 28px 26px 22px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 42px rgba(225, 29, 72, 0.14);
     }
-    h1 {
-      margin: 0 0 6px; font-size: 28px; letter-spacing: 0.14em;
-      text-shadow: 0 0 22px var(--crimson-glow);
+    .logo-box {
+      width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(225, 29, 72, 0.14); border: 1px solid rgba(244, 63, 94, 0.35);
+      box-shadow: 0 0 28px rgba(225, 29, 72, 0.35); color: #fb7185; font-size: 24px;
     }
-    .sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
-    label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 5px; letter-spacing: 0.04em; }
-    input, button {
-      width: 100%; padding: 13px 14px; border-radius: 12px;
-      border: 1px solid var(--border); font-size: 15px;
+    h1 { margin: 0; text-align: center; font-size: 30px; letter-spacing: 0.08em; font-weight: 800; }
+    h1 span { color: #f43f5e; }
+    .sub { margin: 6px 0 22px; text-align: center; font-size: 13px; color: var(--muted); }
+    label { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #cbd5e1; margin: 14px 0 6px; }
+    .field {
+      position: relative; display: flex; align-items: center;
+      background: var(--input); border: 1px solid var(--border); border-radius: 12px;
     }
-    input {
-      background: rgba(14, 3, 7, 0.82); color: var(--text); outline: none;
+    .field:focus-within { border-color: rgba(244, 63, 94, 0.65); box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.18); }
+    .icon-left { padding-left: 13px; color: #64748b; font-size: 14px; user-select: none; }
+    .field input { width: 100%; background: transparent; border: 0; outline: none; color: var(--text); font-size: 14px; padding: 13px 12px; }
+    .eye-btn { background: transparent; border: 0; color: #64748b; padding: 0 12px; cursor: pointer; font-size: 14px; }
+    .link-row { text-align: center; margin-top: 14px; }
+    .link-btn { background: none; border: 0; color: #cbd5e1; font-size: 13px; text-decoration: underline; cursor: pointer; }
+    .primary-btn {
+      width: 100%; margin-top: 16px; padding: 14px 16px; border: 0; border-radius: 12px;
+      background: linear-gradient(135deg, #f43f5e, #be123c); color: #fff;
+      font-size: 13px; font-weight: 800; letter-spacing: 0.08em; cursor: pointer;
+      box-shadow: 0 10px 30px rgba(225, 29, 72, 0.42);
     }
-    input:focus { border-color: #fb7185; box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.22); }
-    button {
-      margin-top: 14px;
-      background: linear-gradient(135deg, #f43f5e, #be123c);
-      color: #fff; font-weight: 700; letter-spacing: 0.05em;
-      cursor: pointer; border: none; box-shadow: 0 8px 28px var(--crimson-glow);
-      transition: transform 0.12s ease, filter 0.12s ease;
+    .status-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 12px; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .dot.err { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+    .err-text { color: #fda4af; font-size: 12px; margin-top: 8px; min-height: 16px; }
+    .side-toggle {
+      position: fixed; right: 14px; top: 68px; z-index: 25; display: none;
+      background: rgba(15, 16, 22, 0.92); color: #fff; border: 1px solid var(--border);
+      border-radius: 12px; padding: 9px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
-    button:active { transform: scale(0.98); filter: brightness(1.1); }
-    button.secondary {
-      background: rgba(244, 63, 94, 0.14); color: var(--text);
-      border: 1px solid var(--border); box-shadow: none;
+    .side-panel {
+      position: fixed; right: 14px; top: 112px; bottom: 68px; width: 305px; z-index: 25;
+      display: none; flex-direction: column; gap: 8px; overflow: auto;
+      background: var(--card); backdrop-filter: blur(16px); border: 1px solid var(--border);
+      border-radius: 16px; padding: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
     }
-    .players { margin-top: 14px; font-size: 13px; color: var(--muted); min-height: 18px; }
-    .err { color: #fda4af; font-size: 13px; margin-top: 8px; min-height: 18px; }
+    .side-panel.open { display: flex; }
+    .player-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border); font-size: 12px;
+    }
+    .player-row.tagged { border-color: rgba(244, 63, 94, 0.55); background: rgba(225, 29, 72, 0.14); }
+    .mini-btn { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: #e2e8f0; font-size: 11px; cursor: pointer; }
+    .tag-btn { padding: 5px 9px; border-radius: 8px; border: 0; font-size: 11px; font-weight: 700; cursor: pointer; color: #fff; background: #e11d48; }
+    .tag-btn.undo { background: rgba(148, 163, 184, 0.25); }
+    .admin-fab {
+      position: fixed; right: 16px; bottom: 16px; z-index: 30; display: flex; align-items: center; gap: 6px;
+      background: rgba(15, 16, 22, 0.92); color: #e2e8f0; border: 1px solid var(--border);
+      border-radius: 12px; padding: 9px 14px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .admin-drawer {
+      position: fixed; right: 16px; bottom: 64px; z-index: 30; width: 320px; max-height: 76vh; overflow: auto;
+      display: none; background: var(--card); backdrop-filter: blur(16px); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+    .admin-drawer.open { display: block; }
+    .admin-drawer input, .admin-drawer select {
+      width: 100%; background: var(--input); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 11px; color: var(--text); font-size: 12px; margin-top: 7px;
+    }
+    .admin-btn {
+      width: 100%; margin-top: 7px; padding: 9px 11px; border-radius: 10px;
+      border: 1px solid var(--border); background: rgba(244, 63, 94, 0.16); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .admin-btn.primary { background: linear-gradient(135deg, #f43f5e, #be123c); border: 0; }
+    .section-title { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #fda4af; margin-top: 12px; }
+    .banner {
+      position: fixed; left: 50%; top: 68px; transform: translateX(-50%); z-index: 40;
+      display: none; padding: 10px 18px; border-radius: 999px; background: rgba(190, 18, 60, 0.95);
+      color: #fff; font-size: 13px; font-weight: 800; box-shadow: 0 12px 35px rgba(225, 29, 72, 0.55);
+    }
+    .end-modal {
+      position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
+      background: rgba(5, 5, 8, 0.85); backdrop-filter: blur(8px); padding: 16px;
+    }
   </style>
 </head>
 <body>
   <div id="app">
     <div id="map"></div>
-    <div class="red-bg"></div>
-    <div class="radar-wrap">
-      <div class="radar-ring r1"></div>
-      <div class="radar-ring r2"></div>
-      <div class="radar-ring r3"></div>
-      <div class="radar-sweep"></div>
-    </div>
+    <div class="grid-bg"></div>
+    <div class="banner" id="banner"></div>
 
-    <div class="hud" id="hud">
-      <div class="pill" id="roomBadge">ODA: -</div>
-      <div class="hud-right">
-        <div class="pill live" id="timerBadge">02:00</div>
-        <button class="pill secondary" id="centerBtn" style="width:auto;margin:0;padding:9px 14px;">Konumum</button>
+    <div class="end-modal" id="endModal">
+      <div class="card" style="text-align:center;">
+        <h1>TUR <span>BİTTİ</span></h1>
+        <p class="sub">Sahadaki tüm oyuncular ebelendi.</p>
+        <button class="primary-btn" id="restartRoundBtn" type="button">Yeni Tur Başlat</button>
       </div>
     </div>
 
-    <div class="overlay" id="lobby">
+    <div class="hud" id="hud">
+      <div class="pill" id="roomBadge">SAHA 0/10 • GPS...</div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div class="pill" id="timerBadge">02:00</div>
+        <button class="pill" id="centerBtn" type="button" style="cursor:pointer;">Konumum</button>
+      </div>
+    </div>
+
+    <button class="side-toggle" id="sideToggle" type="button">🎯 Ebele / Saha</button>
+    <aside class="side-panel" id="sidePanel">
+      <div style="font-size:12px;font-weight:800;letter-spacing:0.06em;">SAHA LİSTESİ & EBELE</div>
+      <div id="playerList" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </aside>
+
+    <div class="auth-wrap" id="authWrap">
       <div class="card">
-        <h1>MANHUNT</h1>
-        <p class="sub">Canlı radar takibi • 02:00 avans</p>
-        <label>İsim</label>
-        <input id="nameInput" placeholder="Örn: Efe" maxlength="20" />
-        <label>Oda Kodu</label>
-        <input id="roomInput" placeholder="Örn: BAYRAM1" maxlength="16" style="text-transform:uppercase;" />
-        <button id="joinBtn">Odaya Gir</button>
-        <button class="secondary" id="startBtn" style="display:none;">Avı Başlat (02:00)</button>
-        <div class="players" id="playersList"></div>
-        <div class="err" id="errBox"></div>
+        <div class="logo-box">⌖</div>
+        <h1>MAN<span>HUNT</span></h1>
+        <div class="sub">10 Kişilik Canlı Saha Oyunu</div>
+
+        <label>ERİŞİM ANAHTARI (KEY)</label>
+        <div class="field">
+          <span class="icon-left">🔑</span>
+          <input id="keyInput" type="password" placeholder="Anahtarı girin" autocomplete="off" />
+          <button class="eye-btn" type="button" data-toggle="keyInput">👁</button>
+        </div>
+
+        <label>KULLANICI ADI (NİCKNAME)</label>
+        <div class="field">
+          <span class="icon-left">👤</span>
+          <input id="nickInput" type="text" placeholder="Örn: Gölge, Avcı34..." maxlength="20" />
+        </div>
+
+        <label>ŞİFRE</label>
+        <div class="field">
+          <span class="icon-left">🔒</span>
+          <input id="passInput" type="password" placeholder="Şifrenizi girin" />
+          <button class="eye-btn" type="button" data-toggle="passInput">👁</button>
+        </div>
+
+        <div class="link-row">
+          <button class="link-btn" type="button" id="modeToggle">Hesap Oluştur</button>
+        </div>
+
+        <button class="primary-btn" type="button" id="submitBtn">✈ KONUMU PAYLAŞ VE DEVAM ET</button>
+
+        <div class="status-row">
+          <span class="dot" id="gpsDot"></span>
+          <span id="gpsStatus">Konum bekleniyor</span>
+        </div>
+        <div class="err-text" id="errText"></div>
+      </div>
+    </div>
+
+    <button class="admin-fab" type="button" id="adminFab">🛡 Admin</button>
+    <div class="admin-drawer" id="adminDrawer">
+      <div id="adminLockView">
+        <div style="font-size:12px;font-weight:700;">Admin Girişi</div>
+        <input id="adminKeyInput" type="password" placeholder="Admin anahtarı" />
+        <button class="admin-btn primary" type="button" id="adminUnlockBtn">Kilidi Aç</button>
+        <div class="err-text" id="adminErr"></div>
+      </div>
+      <div id="adminPanelView" style="display:none;">
+        <div style="font-size:12px;font-weight:800;">Saha Kontrolü</div>
+        <button class="admin-btn primary" type="button" id="startHeadStartBtn">02:00 Avans Başlat</button>
+        <button class="admin-btn" type="button" id="endTimerBtn">Sayacı Anında Bitir (00:00)</button>
+        <button class="admin-btn" type="button" id="resetTimerBtn">Sayacı Sıfırla</button>
+        <button class="admin-btn" type="button" id="clearPlayersBtn">Saha Kayıtlarını Temizle</button>
+
+        <div class="section-title">OYUNCU YÖNETİMİ & MANUEL KONUM</div>
+        <select id="targetPlayerSelect"></select>
+        <button class="admin-btn" type="button" id="kickPlayerBtn">Seçili Oyuncuyu At</button>
+        <button class="admin-btn" type="button" id="moveTargetToMeBtn">Seçili Oyuncuyu Konumuma Çek</button>
+
+        <div class="section-title">ADMIN TEST MENÜSÜ</div>
+        <input id="botNickInput" type="text" placeholder="Sahte oyuncu adı (Örn: TestBot)" />
+        <button class="admin-btn" type="button" id="spawnBotBtn">Konumuma Sahte Oyuncu Ekle</button>
+        <button class="admin-btn" type="button" id="moveBotsBtn">Sahte Oyuncuları Kaydır</button>
+        <button class="admin-btn" type="button" id="clearBotsBtn">Sahte Oyuncuları Sil</button>
+        <div class="err-text" id="adminRoster"></div>
       </div>
     </div>
   </div>
@@ -168,7 +229,18 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, set, get, update, remove, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const manifest = { name: "MANHUNT", short_name: "MANHUNT", display: "standalone", background_color: "#07070b", theme_color: "#07070b" };
+    const mLink = document.createElement("link");
+    mLink.rel = "manifest";
+    mLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
+    document.head.appendChild(mLink);
+
+    const VALID_KEYS = ["HOSKO-2026", "MANHUNT-10"];
+    const ADMIN_KEY = "ADMIN-2026";
+    const ROOM_ID = "MAIN10";
+    const MAX_PLAYERS = 10;
 
     const firebaseConfig = {
       apiKey: "AIzaSyCnX3G7PHg81KinmujtsQiLiKHHtxsXlso",
@@ -182,114 +254,316 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
-    const playerId = localStorage.getItem("mh_pid") || ("p_" + Math.random().toString(36).slice(2, 10));
-    localStorage.setItem("mh_pid", playerId);
 
-    const errBox = document.getElementById("errBox");
-    const lobby = document.getElementById("lobby");
-    const hud = document.getElementById("hud");
-    const roomBadge = document.getElementById("roomBadge");
-    const timerBadge = document.getElementById("timerBadge");
-    const playersList = document.getElementById("playersList");
-    const startBtn = document.getElementById("startBtn");
-
-    let map, markers = {}, myLatLng = null, currentRoom = null, roomState = null, centeredOnce = false;
-
-    map = L.map("map", { zoomControl: false }).setView([41.06, 28.9], 13);
-    const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19
-    });
+    const map = L.map("map", { zoomControl: false }).setView([41.06, 28.9], 14);
+    const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 });
     osm.on("tileerror", () => {
       if (!map._esriAdded) {
         map._esriAdded = true;
-        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-          maxZoom: 19
-        }).addTo(map);
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 }).addTo(map);
       }
     });
     osm.addTo(map);
 
-    document.getElementById("centerBtn").addEventListener("click", () => {
-      if (myLatLng) map.setView(myLatLng, 16);
+    let isRegisterMode = false, isAdmin = false, currentUserKey = null, myLatLng = null, centeredOnce = false;
+    let roomState = {}, markers = {}, circles = {}, lines = {}, watchId = null, lastTaggedSnapshot = "", myTagged = false;
+
+    const keyInput = document.getElementById("keyInput"), nickInput = document.getElementById("nickInput"), passInput = document.getElementById("passInput");
+    const modeToggle = document.getElementById("modeToggle"), submitBtn = document.getElementById("submitBtn"), errText = document.getElementById("errText");
+    const gpsDot = document.getElementById("gpsDot"), gpsStatus = document.getElementById("gpsStatus");
+    const authWrap = document.getElementById("authWrap"), hud = document.getElementById("hud");
+    const roomBadge = document.getElementById("roomBadge"), timerBadge = document.getElementById("timerBadge");
+    const sideToggle = document.getElementById("sideToggle"), sidePanel = document.getElementById("sidePanel"), banner = document.getElementById("banner");
+
+    const saved = JSON.parse(localStorage.getItem("mh_session") || "{}");
+    if (saved.key) keyInput.value = saved.key;
+    if (saved.nick) nickInput.value = saved.nick;
+
+    function beep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator(); osc.type = "triangle"; osc.frequency.value = 660;
+        osc.connect(ctx.destination); osc.start(); setTimeout(() => { osc.stop(); ctx.close(); }, 180);
+      } catch {}
+    }
+
+    function showBanner(msg) {
+      banner.textContent = msg; banner.style.display = "block"; beep();
+      clearTimeout(showBanner._t); showBanner._t = setTimeout(() => { banner.style.display = "none"; }, 3200);
+    }
+
+    function distMeters(a, b) {
+      if (!a || !b) return null;
+      const R = 6371000, dLat = (b[0] - a[0]) * Math.PI / 180, dLng = (b[1] - a[1]) * Math.PI / 180;
+      const x = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+      return Math.round(2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)));
+    }
+
+    document.querySelectorAll(".eye-btn").forEach((btn) => btn.addEventListener("click", () => {
+      const el = document.getElementById(btn.dataset.toggle);
+      el.type = el.type === "password" ? "text" : "password";
+    }));
+
+    modeToggle.addEventListener("click", () => {
+      isRegisterMode = !isRegisterMode;
+      modeToggle.textContent = isRegisterMode ? "Zaten Hesabım Var (Giriş)" : "Hesap Oluştur";
+      submitBtn.textContent = isRegisterMode ? "✈ HESAP OLUŞTUR VE DEVAM ET" : "✈ KONUMU PAYLAŞ VE DEVAM ET";
+      errText.textContent = "";
     });
 
-    document.getElementById("joinBtn").addEventListener("click", async () => {
-      const name = (document.getElementById("nameInput").value || "").trim() || "Oyuncu";
-      const room = (document.getElementById("roomInput").value || "").trim().toUpperCase();
-      if (!room) { errBox.textContent = "Oda kodu gir."; return; }
-      errBox.textContent = "";
-      currentRoom = room;
-      roomBadge.textContent = "ODA: " + room;
-      startBtn.style.display = "block";
+    async function hashPass(pass) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pass));
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function setGpsState(mode, text) {
+      gpsDot.className = "dot " + (mode === "ok" ? "ok" : mode === "err" ? "err" : "");
+      gpsStatus.textContent = text;
+    }
+
+    function requestGps() {
+      if (!navigator.geolocation) return setGpsState("err", "Bu cihazda GPS yok");
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+          const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+          myLatLng = [lat, lng];
+          if (!centeredOnce) { map.setView(myLatLng, 17); centeredOnce = true; }
+          if (accuracy > 150) {
+            setGpsState("err", `Zayıf sinyal (±${Math.round(accuracy)}m) • Son konum korundu`);
+            return;
+          }
+          setGpsState("ok", myTagged ? "Ebelendi • GPS gizli" : `Konum aktif (±${Math.round(accuracy)}m)`);
+          if (currentUserKey && !myTagged) {
+            await update(ref(db, `rooms/${ROOM_ID}/players/${currentUserKey}`), { lat, lng, accuracy, updatedAt: Date.now() });
+          }
+        },
+        (err) => setGpsState("err", `Konum hatası (kod ${err.code})`),
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+      );
+    }
+    requestGps();
+
+    submitBtn.addEventListener("click", async () => {
+      const accessKey = (keyInput.value || "").trim(), nick = (nickInput.value || "").trim(), pass = (passInput.value || "").trim();
+      if (!VALID_KEYS.includes(accessKey)) return (errText.textContent = "Erişim anahtarı geçersiz.");
+      if (nick.length < 2) return (errText.textContent = "Kullanıcı adı en az 2 karakter olmalı.");
+      if (pass.length < 4) return (errText.textContent = "Şifre en az 4 karakter olmalı.");
+      errText.textContent = "";
+
+      const safeId = nick.toLowerCase().replace(/[^a-z0-9_-]/g, "_") + "_" + accessKey.slice(-4).toLowerCase();
+      const passHash = await hashPass(pass);
+      const accountRef = ref(db, `accounts/${safeId}`);
       try {
-        await set(ref(db, `rooms/${room}/players/${playerId}`), { name, updatedAt: Date.now() });
-        watchRoom(room);
-        startGPS(room);
+        const snap = await get(accountRef);
+        if (isRegisterMode) {
+          if (snap.exists()) return (errText.textContent = "Bu kullanıcı adı zaten kayıtlı.");
+          await set(accountRef, { nick, accessKey, passHash, createdAt: Date.now() });
+        } else {
+          if (!snap.exists()) return (errText.textContent = "Hesap bulunamadı. 'Hesap Oluştur'a bas.");
+          if (snap.val().passHash !== passHash) return (errText.textContent = "Şifre hatalı.");
+        }
+
+        const tx = await runTransaction(ref(db, `rooms/${ROOM_ID}/players`), (curr) => {
+          const players = curr || {};
+          if (!players[safeId] && Object.keys(players).length >= MAX_PLAYERS) return;
+          players[safeId] = { ...(players[safeId] || {}), nick, accessKey, tagged: false, updatedAt: Date.now() };
+          return players;
+        });
+        if (!tx.committed) return (errText.textContent = "Saha dolu (10/10).");
+
+        currentUserKey = safeId;
+        localStorage.setItem("mh_session", JSON.stringify({ key: accessKey, nick }));
+        authWrap.style.display = "none"; hud.style.display = "flex"; sideToggle.style.display = "block"; sidePanel.classList.add("open");
+        watchRoom(); requestGps();
       } catch {
-        errBox.textContent = "Firebase yazma hatası (Realtime Database kurallarını kontrol et).";
+        errText.textContent = "Firebase bağlantısı reddedildi (Realtime Database kurallarını kontrol et).";
       }
     });
 
-    startBtn.addEventListener("click", async () => {
-      if (!currentRoom) return;
-      await update(ref(db, `rooms/${currentRoom}/meta`), { headStartUntil: Date.now() + 120_000 });
-      lobby.style.display = "none";
-      hud.style.display = "flex";
+    window.addEventListener("beforeunload", () => {
+      if (currentUserKey) remove(ref(db, `rooms/${ROOM_ID}/players/${currentUserKey}`));
     });
 
-    function startGPS(room) {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.watchPosition(
-        async (pos) => {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          myLatLng = [lat, lng];
-          if (!centeredOnce) { map.setView(myLatLng, 16); centeredOnce = true; }
-          await update(ref(db, `rooms/${room}/players/${playerId}`), { lat, lng, updatedAt: Date.now() });
-        },
-        () => { errBox.textContent = "Konum izni verilmedi."; },
-        { enableHighAccuracy: true, maximumAge: 2000 }
-      );
+    document.getElementById("centerBtn").addEventListener("click", () => { if (myLatLng) map.setView(myLatLng, 17); });
+    sideToggle.addEventListener("click", () => sidePanel.classList.toggle("open"));
+
+    const adminDrawer = document.getElementById("adminDrawer");
+    document.getElementById("adminFab").addEventListener("click", () => adminDrawer.classList.toggle("open"));
+    document.getElementById("adminUnlockBtn").addEventListener("click", () => {
+      if ((document.getElementById("adminKeyInput").value || "").trim() !== ADMIN_KEY) {
+        document.getElementById("adminErr").textContent = "Admin anahtarı hatalı."; return;
+      }
+      document.getElementById("adminErr").textContent = ""; isAdmin = true;
+      document.getElementById("adminLockView").style.display = "none";
+      document.getElementById("adminPanelView").style.display = "block";
+      renderSideAndRoster();
+    });
+
+    document.getElementById("startHeadStartBtn").addEventListener("click", () => isAdmin && update(ref(db, `rooms/${ROOM_ID}/meta`), { headStartUntil: Date.now() + 120_000 }));
+    document.getElementById("endTimerBtn").addEventListener("click", () => isAdmin && update(ref(db, `rooms/${ROOM_ID}/meta`), { headStartUntil: Date.now() - 1000 }));
+    document.getElementById("resetTimerBtn").addEventListener("click", () => isAdmin && update(ref(db, `rooms/${ROOM_ID}/meta`), { headStartUntil: 0 }));
+    document.getElementById("clearPlayersBtn").addEventListener("click", () => isAdmin && remove(ref(db, `rooms/${ROOM_ID}/players`)));
+
+    document.getElementById("kickPlayerBtn").addEventListener("click", async () => {
+      const id = document.getElementById("targetPlayerSelect").value;
+      if (isAdmin && id) await remove(ref(db, `rooms/${ROOM_ID}/players/${id}`));
+    });
+
+    document.getElementById("moveTargetToMeBtn").addEventListener("click", async () => {
+      const id = document.getElementById("targetPlayerSelect").value;
+      if (!isAdmin || !id || !myLatLng) return;
+      await update(ref(db, `rooms/${ROOM_ID}/players/${id}`), { lat: myLatLng[0], lng: myLatLng[1], updatedAt: Date.now() });
+    });
+
+    document.getElementById("spawnBotBtn").addEventListener("click", async () => {
+      if (!isAdmin) return;
+      const base = myLatLng || [41.06, 28.9];
+      const name = (document.getElementById("botNickInput").value || "").trim() || ("Bot_" + Math.floor(Math.random() * 90 + 10));
+      const id = "bot_" + Date.now().toString(36);
+      const tx = await runTransaction(ref(db, `rooms/${ROOM_ID}/players`), (curr) => {
+        const players = curr || {};
+        if (Object.keys(players).length >= MAX_PLAYERS) return;
+        players[id] = {
+          nick: name, isBot: true, tagged: false,
+          lat: base[0] + (Math.random() - 0.5) * 0.002, lng: base[1] + (Math.random() - 0.5) * 0.002,
+          accuracy: 10, updatedAt: Date.now()
+        };
+        return players;
+      });
+      if (!tx.committed) showBanner("Saha dolu (10/10)");
+    });
+
+    document.getElementById("moveBotsBtn").addEventListener("click", async () => {
+      if (!isAdmin) return;
+      for (const [id, p] of Object.entries(roomState.players || {})) {
+        if (p.isBot && typeof p.lat === "number" && !p.tagged) {
+          await update(ref(db, `rooms/${ROOM_ID}/players/${id}`), {
+            lat: p.lat + (Math.random() - 0.5) * 0.0012, lng: p.lng + (Math.random() - 0.5) * 0.0012, updatedAt: Date.now()
+          });
+        }
+      }
+    });
+
+    document.getElementById("clearBotsBtn").addEventListener("click", async () => {
+      if (!isAdmin) return;
+      for (const [id, p] of Object.entries(roomState.players || {})) {
+        if (p.isBot) await remove(ref(db, `rooms/${ROOM_ID}/players/${id}`));
+      }
+    });
+
+    document.getElementById("restartRoundBtn").addEventListener("click", async () => {
+      if (!isAdmin) return showBanner("Yeni turu sadece Admin başlatabilir");
+      for (const [id] of Object.entries(roomState.players || {})) {
+        await update(ref(db, `rooms/${ROOM_ID}/players/${id}`), { tagged: false, taggedBy: null });
+      }
+      await update(ref(db, `rooms/${ROOM_ID}/meta`), { headStartUntil: Date.now() + 120_000 });
+      document.getElementById("endModal").style.display = "none";
+    });
+
+    function renderSideAndRoster() {
+      const players = roomState.players || {}, entries = Object.entries(players);
+      roomBadge.textContent = `SAHA ${entries.length}/${MAX_PLAYERS}`;
+      const listEl = document.getElementById("playerList");
+      const signature = JSON.stringify({ isAdmin, list: entries.map(([id, p]) => [id, p.nick, p.tagged, p.lat, p.lng, myLatLng]) });
+      if (listEl.dataset.sig !== signature) {
+        listEl.dataset.sig = signature;
+        listEl.innerHTML = entries.length ? "" : `<div style="color:var(--muted);font-size:12px;">Sahada oyuncu yok</div>`;
+        entries.forEach(([id, p]) => {
+          const d = (!p.tagged && typeof p.lat === "number" && myLatLng) ? distMeters(myLatLng, [p.lat, p.lng]) : null;
+          const row = document.createElement("div");
+          row.className = "player-row" + (p.tagged ? " tagged" : "");
+          const actionHtml = isAdmin
+            ? `<button class="tag-btn ${p.tagged ? "undo" : ""}" data-t="${id}">${p.tagged ? "Geri" : "Ebele"}</button>`
+            : `<span style="color:var(--muted);font-size:11px;">${p.tagged ? "Ebelendi" : "Aktif"}</span>`;
+          row.innerHTML = `
+            <div><strong>${p.nick || id}</strong> ${p.tagged ? "• EBELEDİ" : ""}<br/><span style="color:var(--muted);">${d !== null ? d + "m" : (p.tagged ? "GPS gizli" : "GPS yok")}</span></div>
+            <div style="display:flex;gap:4px;align-items:center;">
+              <button class="mini-btn" data-f="${id}">📍</button>
+              ${actionHtml}
+            </div>`;
+          listEl.appendChild(row);
+        });
+        listEl.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => {
+          const p = players[b.dataset.f];
+          if (p && typeof p.lat === "number" && !p.tagged) map.setView([p.lat, p.lng], 17);
+        }));
+        listEl.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", async () => {
+          if (!isAdmin) return;
+          const id = b.dataset.t, nextTagged = !players[id]?.tagged;
+          await update(ref(db, `rooms/${ROOM_ID}/players/${id}`), {
+            tagged: nextTagged, taggedBy: nextTagged ? "Admin" : null,
+            ...(nextTagged ? { lat: null, lng: null } : {})
+          });
+        }));
+      }
+
+      if (isAdmin) {
+        const sel = document.getElementById("targetPlayerSelect");
+        const prev = sel.value;
+        sel.innerHTML = entries.map(([id, p]) => `<option value="${id}">${p.nick || id}</option>`).join("");
+        if (prev && players[prev]) sel.value = prev;
+        document.getElementById("adminRoster").textContent = entries.map(([, p]) => `${p.nick}${p.isBot ? "[BOT]" : ""}${p.tagged ? "★" : ""}`).join(" • ") || "Oyuncu yok";
+      }
+
+      const allTagged = entries.length >= 2 && entries.every(([, p]) => p.tagged);
+      document.getElementById("endModal").style.display = allTagged ? "flex" : "none";
     }
 
-    function watchRoom(room) {
-      onValue(ref(db, `rooms/${room}`), (snap) => {
-        const data = snap.val() || {};
-        roomState = data;
-        const players = data.players || {};
-        playersList.textContent = "Odadakiler: " + (Object.values(players).map((p) => p.name).join(", ") || "-");
-        if (data.meta?.headStartUntil && lobby.style.display !== "none") {
-          lobby.style.display = "none";
-          hud.style.display = "flex";
+    function watchRoom() {
+      onValue(ref(db, `rooms/${ROOM_ID}`), (snap) => {
+        roomState = snap.val() || {};
+        const players = roomState.players || {};
+
+        if (currentUserKey && !players[currentUserKey]) {
+          currentUserKey = null; hud.style.display = "none"; sideToggle.style.display = "none"; sidePanel.classList.remove("open");
+          authWrap.style.display = "flex"; errText.textContent = "Odadan çıkarıldın."; return;
         }
+        myTagged = Boolean(players[currentUserKey]?.tagged);
+
+        const taggedNames = Object.values(players).filter((p) => p.tagged).map((p) => p.nick).sort().join(",");
+        if (taggedNames && taggedNames !== lastTaggedSnapshot) showBanner(`EBELE: ${taggedNames.split(",").pop()} yakalandı!`);
+        lastTaggedSnapshot = taggedNames;
+
+        renderSideAndRoster();
+
         Object.keys(markers).forEach((id) => {
-          if (!players[id]) { map.removeLayer(markers[id]); delete markers[id]; }
+          const p = players[id];
+          if (!p || p.tagged || typeof p.lat !== "number" || typeof p.lng !== "number") {
+            if (markers[id]) { map.removeLayer(markers[id]); delete markers[id]; }
+            if (circles[id]) { map.removeLayer(circles[id]); delete circles[id]; }
+            if (lines[id]) { map.removeLayer(lines[id]); delete lines[id]; }
+          }
         });
+
         Object.entries(players).forEach(([id, p]) => {
-          if (typeof p.lat !== "number" || typeof p.lng !== "number") return;
-          const isMe = id === playerId;
+          if (p.tagged || typeof p.lat !== "number" || typeof p.lng !== "number") return;
+          const color = id === currentUserKey ? "#f43f5e" : "#fb7185";
           if (!markers[id]) {
-            markers[id] = L.circleMarker([p.lat, p.lng], {
-              radius: isMe ? 10 : 8,
-              color: "#fff1f2",
-              weight: 2,
-              fillColor: isMe ? "#f43f5e" : "#fb7185",
-              fillOpacity: 0.95
-            }).addTo(map).bindTooltip(p.name || id, { permanent: true, direction: "top" });
+            markers[id] = L.circleMarker([p.lat, p.lng], { radius: id === currentUserKey ? 10 : 8, color: "#fff1f2", weight: 2, fillColor: color, fillOpacity: 0.95 })
+              .addTo(map).bindTooltip(p.nick || id, { permanent: true, direction: "top" });
           } else {
-            markers[id].setLatLng([p.lat, p.lng]);
+            markers[id].setLatLng([p.lat, p.lng]).setStyle({ fillColor: color });
+          }
+          if (typeof p.accuracy === "number") {
+            const r = Math.min(p.accuracy, 200);
+            if (!circles[id]) circles[id] = L.circle([p.lat, p.lng], { radius: r, color, weight: 1, fillColor: color, fillOpacity: 0.14 }).addTo(map);
+            else circles[id].setLatLng([p.lat, p.lng]).setRadius(r);
+          }
+          if (id !== currentUserKey && myLatLng) {
+            const pts = [myLatLng, [p.lat, p.lng]];
+            if (!lines[id]) lines[id] = L.polyline(pts, { color: "#f43f5e", weight: 1.5, dashArray: "5,6", opacity: 0.65 }).addTo(map);
+            else lines[id].setLatLngs(pts);
           }
         });
       });
     }
 
     setInterval(() => {
-      const until = roomState?.meta?.headStartUntil || 0;
+      const until = roomState.meta?.headStartUntil || 0;
       if (!until) { timerBadge.textContent = "02:00"; return; }
       const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-      timerBadge.textContent = left > 0
-        ? `AVANS ${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`
-        : "AKTİF";
+      timerBadge.textContent = left > 0 ? `AVANS ${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}` : "AKTİF";
     }, 500);
   </script>
 </body>
