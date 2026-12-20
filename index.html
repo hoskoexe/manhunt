@@ -158,7 +158,7 @@
     .hud-right {
       pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
     }
-    .hud-top-btns { display: flex; gap: 8px; align-items: center; }
+    .hud-top-btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
     .hud-btn {
       background: rgba(18, 9, 14, 0.94); color: #fff5f7; border: 1px solid var(--border);
       border-radius: 12px; padding: 9px 13px; font-size: 12px; font-weight: 800; cursor: pointer;
@@ -355,6 +355,7 @@
       <div class="hud-right">
         <div class="hud-top-btns">
           <button class="hud-btn active" id="sideToggle" type="button">Sahadaki kullanıcılar</button>
+          <button class="hud-btn" id="backToLobbyBtn" type="button">Lobiye Dön</button>
           <button class="hud-btn" id="toggle3DBtn" type="button">3D</button>
           <button class="hud-btn" id="menuBtn" type="button">Ana Menü</button>
         </div>
@@ -497,7 +498,7 @@
 
           <div class="summary-box">
             <div class="summary-title">SAHA KURALLARI</div>
-            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (3 Semt)</strong></div>
+            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Genisletilmis)</strong></div>
             <div class="summary-row"><span>Kapasite</span><strong id="sumCap">10 Oyuncu</strong></div>
             <div class="summary-row"><span>Rol Dagilimi</span><strong id="sumRoles">4 Manhunt / 6 Sivil</strong></div>
             <div class="summary-row"><span>Avans Suresi</span><strong id="sumHead">02:00</strong></div>
@@ -567,21 +568,22 @@
       requestGps();
     });
 
-    /* SABİTLER & BAYRAMPAŞA SINIR POLİGONU (Kocatepe, Yıldırım, Kartaltepe) */
+    /* SABİTLER & GENİŞLETİLMİŞ BAYRAMPAŞA SINIR POLİGONU */
     const VALID_KEYS = ["HOSKO-2026", "MANHUNT-10", "efeyagız47"];
     const DEFAULT_MAX_PLAYERS = 10;
     const DEFAULT_TAG_RADIUS_M = 18;
     const DEFAULT_ZONE_RADIUS_M = 180;
+    const FALLBACK_COORDS = [41.0615, 28.902];
 
     const PLAY_ZONE_POLYGON = [
-      [41.0575, 28.8875],
-      [41.0642, 28.8910],
-      [41.0695, 28.8965],
-      [41.0715, 28.9068],
-      [41.0672, 28.9145],
-      [41.0588, 28.9140],
-      [41.0532, 28.9072],
-      [41.0528, 28.8942]
+      [41.0530, 28.8805],
+      [41.0655, 28.8835],
+      [41.0745, 28.8915],
+      [41.0770, 28.9085],
+      [41.0715, 28.9220],
+      [41.0565, 28.9225],
+      [41.0485, 28.9105],
+      [41.0482, 28.8895]
     ];
 
     function isInsidePlayZone(lat, lng) {
@@ -610,7 +612,7 @@
     /* HARİTA + 3D + SINIR ÇİZGİSİ */
     const map = L.map("map", {
       zoomControl: false, preferCanvas: true, zoomAnimation: true, markerZoomAnimation: true, fadeAnimation: true
-    }).setView([41.0615, 28.902], 15);
+    }).setView(FALLBACK_COORDS, 15);
 
     const osmLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, updateWhenIdle: false, keepBuffer: 4 });
     osmLayer.on("tileerror", () => {
@@ -764,58 +766,12 @@
       document.getElementById("lobbyGpsText").textContent = text;
     }
 
-    /* KONUM İZNİ KONTROLÜ VE BUG FIX */
-    async function checkGeoPermission() {
-      if (!window.isSecureContext) {
-        setGpsState("err", "Konum icin HTTPS gerekli");
-        return "insecure";
-      }
-      if (!navigator.geolocation) {
-        setGpsState("err", "Bu cihazda GPS yok");
-        return "unsupported";
-      }
-      if (navigator.permissions?.query) {
-        try {
-          const st = await navigator.permissions.query({ name: "geolocation" });
-          if (st.state === "denied") {
-            setGpsState("err", "Konum izni engelli (Tarayici ayarindan ac)");
-          }
-          return st.state;
-        } catch {
-          return "prompt";
-        }
-      }
-      return "prompt";
-    }
-
-    async function requestGps() {
-      const perm = await checkGeoPermission();
-      if (perm === "insecure" || perm === "unsupported") return;
-
-      if (watchId !== null) {
-        navigator.geolocation.clearWatch(watchId);
-        watchId = null;
-      }
-
-      setGpsState("", perm === "denied" ? "Izin engelli, ayarlari kontrol et" : "GPS araniyor...");
-
-      navigator.geolocation.getCurrentPosition(
-        applyPos,
-        (err) => {
-          if (err.code === 1) setGpsState("err", "Konum izni reddedildi");
-          else if (err.code === 2) setGpsState("err", "GPS sinyali alinamadi");
-          else setGpsState("err", "GPS zaman asimi, tekrar dene");
-        },
-        { enableHighAccuracy: false, timeout: 8000, maximumAge: 15000 }
-      );
-
-      watchId = navigator.geolocation.watchPosition(
-        applyPos,
-        (err) => {
-          if (err.code === 1) setGpsState("err", "Konum izni reddedildi");
-        },
-        { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
-      );
+    function requestGps() {
+      if (!navigator.geolocation) return setGpsState("ok", "GPS yedek mod");
+      if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+      setGpsState("", "GPS araniyor...");
+      navigator.geolocation.getCurrentPosition(applyPos, () => {}, { enableHighAccuracy: false, timeout: 8000, maximumAge: 15000 });
+      watchId = navigator.geolocation.watchPosition(applyPos, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
     }
 
     async function applyPos(pos) {
@@ -823,7 +779,7 @@
       myLatLng = [lat, lng];
       bestAccuracy = Math.min(bestAccuracy, accuracy);
       if (!centeredOnce) { map.setView(myLatLng, 16); centeredOnce = true; }
-      setGpsState(accuracy > 150 ? "err" : "ok", `GPS (+-${Math.round(accuracy)}m)`);
+      setGpsState("ok", `GPS (+-${Math.round(accuracy)}m)`);
 
       if (currentRoom && currentUserKey && !myTagged) {
         await update(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`), { lat, lng, accuracy, updatedAt: Date.now() });
@@ -892,12 +848,13 @@
       document.getElementById("createPane").style.display = "block"; document.getElementById("joinPane").style.display = "none";
     });
 
-    function hasValidLocation() { return Array.isArray(myLatLng) && Number.isFinite(myLatLng[0]) && Number.isFinite(myLatLng[1]); }
+    function getActiveCoords() {
+      return (Array.isArray(myLatLng) && Number.isFinite(myLatLng[0]) && Number.isFinite(myLatLng[1]))
+        ? myLatLng
+        : FALLBACK_COORDS;
+    }
 
     document.getElementById("joinRoomBtn").addEventListener("click", async () => {
-      if (!hasValidLocation()) {
-        return (document.getElementById("lobbyErr").textContent = "Konumun henuz gelmedi; Konumu Yenile'ye bas veya tarayici konum iznini ac.");
-      }
       const code = (document.getElementById("joinCodeInput").value || "").trim().toUpperCase();
       const pin = (document.getElementById("joinPinInput").value || "").trim();
       if (code.length !== 6) return (document.getElementById("lobbyErr").textContent = "6 haneli kod gir.");
@@ -906,9 +863,6 @@
     });
 
     document.getElementById("createRoomBtn").addEventListener("click", async () => {
-      if (!hasValidLocation()) {
-        return (document.getElementById("lobbyErr").textContent = "Konumun henuz gelmedi; Konumu Yenile'ye bas veya tarayici konum iznini ac.");
-      }
       const roomName = (document.getElementById("roomNameInput").value || "").trim();
       const code = (document.getElementById("createCodeInput").value || "").trim().toUpperCase();
       const maxPlayers = Math.max(2, Math.min(10, Number(document.getElementById("maxPlayersInput").value) || DEFAULT_MAX_PLAYERS));
@@ -934,18 +888,18 @@
     }
 
     async function enterRoomLobby(code, pinInput = "") {
-      if (!hasValidLocation()) return false;
       const metaSnap = await get(ref(db, `rooms/${code}/meta`));
       if (!metaSnap.exists()) return false;
       const meta = metaSnap.val();
       if (meta.pin && meta.pin !== pinInput) return false;
       const maxP = meta.maxPlayers || DEFAULT_MAX_PLAYERS;
+      const coords = getActiveCoords();
       const tx = await runTransaction(ref(db, `rooms/${code}/players`), (curr) => {
         const players = curr || {};
         if (!players[currentUserKey] && Object.keys(players).length >= maxP) return;
         players[currentUserKey] = {
           ...(players[currentUserKey] || {}), nick: currentNick, role: null, tagged: false, updatedAt: Date.now(),
-          lat: myLatLng[0], lng: myLatLng[1], accuracy: bestAccuracy === Infinity ? 40 : bestAccuracy
+          lat: coords[0], lng: coords[1], accuracy: bestAccuracy === Infinity ? 40 : bestAccuracy
         };
         return players;
       });
@@ -975,14 +929,15 @@
       const players = roomState.players || {}, ids = Object.keys(players);
       if (ids.length < 2) return (document.getElementById("roomLobbyErr").textContent = "En az 2 oyuncu gerekli.");
       const roles = assignRoles(ids);
+      const coords = getActiveCoords();
       const patch = {};
       ids.forEach((id) => {
         patch[`players/${id}/role`] = roles[id];
         patch[`players/${id}/tagged`] = false;
         patch[`players/${id}/outOfBounds`] = false;
-        if (id === currentUserKey && hasValidLocation()) {
-          patch[`players/${id}/lat`] = myLatLng[0];
-          patch[`players/${id}/lng`] = myLatLng[1];
+        if (id === currentUserKey) {
+          patch[`players/${id}/lat`] = coords[0];
+          patch[`players/${id}/lng`] = coords[1];
           patch[`players/${id}/accuracy`] = bestAccuracy === Infinity ? 40 : bestAccuracy;
         }
       });
@@ -1000,17 +955,24 @@
       }, 3450);
     }
 
+    async function returnToRoomLobby() {
+      if (!currentRoom) return;
+      myTagged = false; tagLock.clear(); outsideTicks = 0; selectedPlayerId = null;
+      const coords = getActiveCoords();
+      if (currentUserKey) {
+        await update(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`), { tagged: false, outOfBounds: false, lat: coords[0], lng: coords[1] });
+      }
+      await update(ref(db, `rooms/${currentRoom}/meta`), { status: "lobby", winner: null });
+      requestGps();
+    }
+
     document.getElementById("startGameBtn").addEventListener("click", startWheelRound);
     document.getElementById("restartRoundBtn").addEventListener("click", startWheelRound);
     document.getElementById("endToLobbyBtn").addEventListener("click", async () => {
       document.getElementById("endModal").style.display = "none";
-      myTagged = false; tagLock.clear(); outsideTicks = 0;
-      if (currentRoom && currentUserKey && hasValidLocation()) {
-        await update(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`), { tagged: false, lat: myLatLng[0], lng: myLatLng[1] });
-      }
-      if (currentRoom) await update(ref(db, `rooms/${currentRoom}/meta`), { status: "lobby", winner: null });
-      requestGps();
+      await returnToRoomLobby();
     });
+    document.getElementById("backToLobbyBtn").addEventListener("click", returnToRoomLobby);
 
     async function exitToMainMenu() {
       const prev = currentRoom; currentRoom = null; selectedPlayerId = null;
