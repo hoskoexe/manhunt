@@ -3,164 +3,162 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <meta name="theme-color" content="#090305" />
   <title>MANHUNT</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
-      --bg: #050913;
-      --panel: rgba(10, 17, 34, 0.78);
-      --border: rgba(148, 163, 184, 0.22);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --danger: #ef4444;
-      --ok: #22c55e;
+      --bg: #090305;
+      --panel: rgba(24, 6, 10, 0.78);
+      --border: rgba(244, 63, 94, 0.34);
+      --text: #fff1f2;
+      --muted: #fda4af;
+      --crimson: #e11d48;
+      --crimson-glow: rgba(225, 29, 72, 0.55);
     }
     * { box-sizing: border-box; }
-    html, body, #app, #map { width: 100%; height: 100%; margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
-    #map { position: fixed; inset: 0; z-index: 1; filter: saturate(0.85) contrast(1.06); }
+    html, body, #app, #map {
+      width: 100%; height: 100%; margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif; overflow: hidden;
+    }
+    #map {
+      position: fixed; inset: 0; z-index: 1;
+      filter: hue-rotate(-14deg) saturate(1.45) contrast(1.18) brightness(0.72);
+    }
     .leaflet-control-attribution { display: none !important; }
 
-    .radar-layer {
-      position: fixed;
-      inset: 0;
-      z-index: 2;
-      pointer-events: none;
-      background: radial-gradient(circle at center, transparent 18%, rgba(5, 9, 19, 0.55) 100%);
+    .red-bg {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(225, 29, 72, 0.24), transparent 58%),
+        repeating-linear-gradient(0deg, rgba(251, 113, 133, 0.05) 0 1px, transparent 1px 36px),
+        repeating-linear-gradient(90deg, rgba(251, 113, 133, 0.05) 0 1px, transparent 1px 36px),
+        linear-gradient(180deg, rgba(16, 2, 6, 0.55), rgba(6, 1, 3, 0.85));
+      animation: bgPulse 4.5s ease-in-out infinite;
+    }
+    @keyframes bgPulse {
+      0%, 100% { filter: brightness(0.92); }
+      50% { filter: brightness(1.18); }
+    }
+
+    .radar-wrap {
+      position: fixed; inset: 0; z-index: 3; pointer-events: none;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .radar-ring {
+      position: absolute; border-radius: 50%;
+      border: 1px solid rgba(244, 63, 94, 0.22);
+      box-shadow: inset 0 0 28px rgba(225, 29, 72, 0.12);
+    }
+    .r1 { width: 32vmax; height: 32vmax; }
+    .r2 { width: 64vmax; height: 64vmax; }
+    .r3 { width: 98vmax; height: 98vmax; animation: ringPing 4s ease-out infinite; }
+    @keyframes ringPing {
+      0% { transform: scale(0.75); opacity: 0.7; }
+      100% { transform: scale(1.15); opacity: 0; }
     }
     .radar-sweep {
       position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 140vmax;
-      height: 140vmax;
-      margin-left: -70vmax;
-      margin-top: -70vmax;
-      border-radius: 50%;
-      background: conic-gradient(from 0deg, rgba(56,189,248,0.18), transparent 28%, transparent 100%);
-      animation: sweep 7s linear infinite;
-      opacity: 0.55;
+      width: 150vmax; height: 150vmax; border-radius: 50%;
+      background: conic-gradient(
+        from 0deg,
+        rgba(244, 63, 94, 0.42) 0deg,
+        rgba(225, 29, 72, 0.14) 48deg,
+        transparent 95deg,
+        transparent 360deg
+      );
+      animation: sweepSpin 5.5s linear infinite;
+      mix-blend-mode: screen;
     }
-    @keyframes sweep { to { transform: rotate(360deg); } }
+    @keyframes sweepSpin { to { transform: rotate(360deg); } }
 
     .hud {
-      position: fixed;
-      top: 14px;
-      left: 14px;
-      right: 14px;
-      z-index: 10;
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
+      position: fixed; top: 14px; left: 14px; right: 14px; z-index: 12;
+      display: none; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between;
       pointer-events: none;
     }
+    .hud-right { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
     .pill {
       pointer-events: auto;
-      background: var(--panel);
-      backdrop-filter: blur(14px);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 13px;
-      letter-spacing: 0.04em;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      background: var(--panel); backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 999px;
+      padding: 9px 15px; font-size: 13px; font-weight: 600; letter-spacing: 0.05em;
+      box-shadow: 0 0 24px rgba(225, 29, 72, 0.22);
     }
-    .hud-right { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
+    .pill.live { border-color: #fb7185; box-shadow: 0 0 26px var(--crimson-glow); }
 
     .overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      background: radial-gradient(circle at top, rgba(56,189,248,0.14), rgba(2, 6, 23, 0.86) 65%);
-      backdrop-filter: blur(10px);
+      position: fixed; inset: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      background: radial-gradient(circle at center, rgba(190, 18, 60, 0.16), rgba(5, 1, 3, 0.84) 72%);
+      backdrop-filter: blur(8px);
     }
     .card {
-      width: 100%;
-      max-width: 540px;
-      background: var(--panel);
-      backdrop-filter: blur(14px);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 20px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      width: 100%; max-width: 440px;
+      background: var(--panel); backdrop-filter: blur(16px);
+      border: 1px solid var(--border); border-radius: 20px; padding: 24px;
+      box-shadow: 0 0 48px rgba(225, 29, 72, 0.28), 0 24px 60px rgba(0, 0, 0, 0.65);
     }
-    h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: 0.08em; }
+    h1 {
+      margin: 0 0 6px; font-size: 28px; letter-spacing: 0.14em;
+      text-shadow: 0 0 22px var(--crimson-glow);
+    }
     .sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
-    label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
-    input, select, button {
-      width: 100%;
-      padding: 13px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      font-size: 15px;
+    label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 5px; letter-spacing: 0.04em; }
+    input, button {
+      width: 100%; padding: 13px 14px; border-radius: 12px;
+      border: 1px solid var(--border); font-size: 15px;
     }
-    input, select { background: rgba(2, 6, 23, 0.75); color: var(--text); }
+    input {
+      background: rgba(14, 3, 7, 0.82); color: var(--text); outline: none;
+    }
+    input:focus { border-color: #fb7185; box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.22); }
     button {
-      margin-top: 12px;
-      background: var(--accent);
-      color: #031525;
-      font-weight: 700;
-      cursor: pointer;
-      border: none;
+      margin-top: 14px;
+      background: linear-gradient(135deg, #f43f5e, #be123c);
+      color: #fff; font-weight: 700; letter-spacing: 0.05em;
+      cursor: pointer; border: none; box-shadow: 0 8px 28px var(--crimson-glow);
+      transition: transform 0.12s ease, filter 0.12s ease;
     }
-    button.secondary { background: rgba(148, 163, 184, 0.16); color: var(--text); border: 1px solid var(--border); }
-    .players { margin-top: 12px; font-size: 13px; color: var(--muted); }
-    .err { color: var(--danger); font-size: 13px; margin-top: 8px; min-height: 18px; }
-    #fallbackMap {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 2;
-      background:
-        repeating-linear-gradient(0deg, rgba(148,163,184,0.08) 0 1px, transparent 1px 42px),
-        repeating-linear-gradient(90deg, rgba(148,163,184,0.08) 0 1px, transparent 1px 42px),
-        #050913;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
+    button:active { transform: scale(0.98); filter: brightness(1.1); }
+    button.secondary {
+      background: rgba(244, 63, 94, 0.14); color: var(--text);
+      border: 1px solid var(--border); box-shadow: none;
     }
+    .players { margin-top: 14px; font-size: 13px; color: var(--muted); min-height: 18px; }
+    .err { color: #fda4af; font-size: 13px; margin-top: 8px; min-height: 18px; }
   </style>
 </head>
 <body>
   <div id="app">
     <div id="map"></div>
-    <div class="radar-layer"><div class="radar-sweep"></div></div>
-    <div id="fallbackMap">
-      <div class="card">
-        <strong>Taktik Harita Yedeği</strong>
-        <p class="sub" style="margin-top:6px;">Harita karoları yüklenemese de GPS koordinatları canlı akıyor.</p>
-      </div>
+    <div class="red-bg"></div>
+    <div class="radar-wrap">
+      <div class="radar-ring r1"></div>
+      <div class="radar-ring r2"></div>
+      <div class="radar-ring r3"></div>
+      <div class="radar-sweep"></div>
     </div>
 
-    <div class="hud" id="hud" style="display:none;">
+    <div class="hud" id="hud">
       <div class="pill" id="roomBadge">ODA: -</div>
       <div class="hud-right">
-        <div class="pill" id="timerBadge">AVANS: 02:00</div>
-        <button class="pill secondary" id="centerBtn" style="width:auto;margin:0;padding:8px 12px;">Konumum</button>
+        <div class="pill live" id="timerBadge">02:00</div>
+        <button class="pill secondary" id="centerBtn" style="width:auto;margin:0;padding:9px 14px;">Konumum</button>
       </div>
     </div>
 
     <div class="overlay" id="lobby">
       <div class="card">
         <h1>MANHUNT</h1>
-        <p class="sub">Gerçek zamanlı GPS takibi • Avcı 2 dakika avans bekler</p>
+        <p class="sub">Canlı radar takibi • 02:00 avans</p>
         <label>İsim</label>
         <input id="nameInput" placeholder="Örn: Efe" maxlength="20" />
         <label>Oda Kodu</label>
         <input id="roomInput" placeholder="Örn: BAYRAM1" maxlength="16" style="text-transform:uppercase;" />
-        <label>Rol</label>
-        <select id="roleInput">
-          <option value="runner">Kaçan</option>
-          <option value="hunter">Avcı</option>
-        </select>
         <button id="joinBtn">Odaya Gir</button>
-        <button class="secondary" id="startBtn" style="display:none;">Oyunu Başlat (2 dk Avans)</button>
+        <button class="secondary" id="startBtn" style="display:none;">Avı Başlat (02:00)</button>
         <div class="players" id="playersList"></div>
         <div class="err" id="errBox"></div>
       </div>
@@ -195,65 +193,62 @@
     const playersList = document.getElementById("playersList");
     const startBtn = document.getElementById("startBtn");
 
-    let map, markers = {}, myLatLng = null, currentRoom = null, currentRole = "runner", roomState = null;
+    let map, markers = {}, myLatLng = null, currentRoom = null, roomState = null, centeredOnce = false;
 
-    function initMap() {
-      try {
-        map = L.map("map", { zoomControl: false }).setView([41.06, 28.9], 13);
-        const tiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19 });
-        tiles.on("tileerror", () => {
-          document.getElementById("fallbackMap").style.display = "flex";
-        });
-        tiles.addTo(map);
-      } catch {
-        document.getElementById("fallbackMap").style.display = "flex";
+    map = L.map("map", { zoomControl: false }).setView([41.06, 28.9], 13);
+    const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19
+    });
+    osm.on("tileerror", () => {
+      if (!map._esriAdded) {
+        map._esriAdded = true;
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 19
+        }).addTo(map);
       }
-    }
-    initMap();
-
-    function setErr(msg) { errBox.textContent = msg || ""; }
+    });
+    osm.addTo(map);
 
     document.getElementById("centerBtn").addEventListener("click", () => {
-      if (myLatLng && map) map.setView(myLatLng, 16);
+      if (myLatLng) map.setView(myLatLng, 16);
     });
 
     document.getElementById("joinBtn").addEventListener("click", async () => {
       const name = (document.getElementById("nameInput").value || "").trim() || "Oyuncu";
       const room = (document.getElementById("roomInput").value || "").trim().toUpperCase();
-      currentRole = document.getElementById("roleInput").value;
-      if (!room) return setErr("Oda kodu gir.");
-      setErr("");
+      if (!room) { errBox.textContent = "Oda kodu gir."; return; }
+      errBox.textContent = "";
       currentRoom = room;
       roomBadge.textContent = "ODA: " + room;
       startBtn.style.display = "block";
       try {
-        await set(ref(db, `rooms/${room}/players/${playerId}`), { name, role: currentRole, updatedAt: Date.now() });
+        await set(ref(db, `rooms/${room}/players/${playerId}`), { name, updatedAt: Date.now() });
         watchRoom(room);
         startGPS(room);
       } catch {
-        setErr("Firebase yazma hatası: Realtime Database kurallarını kontrol et.");
+        errBox.textContent = "Firebase yazma hatası (Realtime Database kurallarını kontrol et).";
       }
     });
 
     startBtn.addEventListener("click", async () => {
       if (!currentRoom) return;
-      await update(ref(db, `rooms/${currentRoom}/meta`), { startedAt: Date.now(), headStartUntil: Date.now() + 120_000 });
+      await update(ref(db, `rooms/${currentRoom}/meta`), { headStartUntil: Date.now() + 120_000 });
       lobby.style.display = "none";
       hud.style.display = "flex";
     });
 
     function startGPS(room) {
-      if (!navigator.geolocation) return setErr("Bu cihazda GPS yok.");
+      if (!navigator.geolocation) return;
       navigator.geolocation.watchPosition(
         async (pos) => {
           const lat = pos.coords.latitude;
           const lng = pos.coords.longitude;
           myLatLng = [lat, lng];
-          if (map && !map._loadedOnce) { map.setView(myLatLng, 16); map._loadedOnce = true; }
+          if (!centeredOnce) { map.setView(myLatLng, 16); centeredOnce = true; }
           await update(ref(db, `rooms/${room}/players/${playerId}`), { lat, lng, updatedAt: Date.now() });
         },
-        () => setErr("Konum izni verilmedi veya GPS kapalı."),
-        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+        () => { errBox.textContent = "Konum izni verilmedi."; },
+        { enableHighAccuracy: true, maximumAge: 2000 }
       );
     }
 
@@ -262,28 +257,24 @@
         const data = snap.val() || {};
         roomState = data;
         const players = data.players || {};
-        const list = Object.entries(players).map(([, p]) => `${p.name} (${p.role === "hunter" ? "Avcı" : "Kaçan"})`);
-        playersList.textContent = "Odadakiler: " + (list.length ? list.join(", ") : "-");
+        playersList.textContent = "Odadakiler: " + (Object.values(players).map((p) => p.name).join(", ") || "-");
         if (data.meta?.headStartUntil && lobby.style.display !== "none") {
           lobby.style.display = "none";
           hud.style.display = "flex";
         }
-        const huntActive = (data.meta?.headStartUntil || 0) > 0 && Date.now() >= data.meta.headStartUntil;
-        if (!map) return;
         Object.keys(markers).forEach((id) => {
           if (!players[id]) { map.removeLayer(markers[id]); delete markers[id]; }
         });
         Object.entries(players).forEach(([id, p]) => {
           if (typeof p.lat !== "number" || typeof p.lng !== "number") return;
-          const hideRunner = currentRole === "hunter" && p.role === "runner" && !huntActive;
-          if (hideRunner) {
-            if (markers[id]) { map.removeLayer(markers[id]); delete markers[id]; }
-            return;
-          }
-          const color = p.role === "hunter" ? "#ef4444" : "#22c55e";
+          const isMe = id === playerId;
           if (!markers[id]) {
             markers[id] = L.circleMarker([p.lat, p.lng], {
-              radius: id === playerId ? 10 : 8, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.95
+              radius: isMe ? 10 : 8,
+              color: "#fff1f2",
+              weight: 2,
+              fillColor: isMe ? "#f43f5e" : "#fb7185",
+              fillOpacity: 0.95
             }).addTo(map).bindTooltip(p.name || id, { permanent: true, direction: "top" });
           } else {
             markers[id].setLatLng([p.lat, p.lng]);
@@ -294,13 +285,11 @@
 
     setInterval(() => {
       const until = roomState?.meta?.headStartUntil || 0;
-      if (!until) { timerBadge.textContent = "AVANS: 02:00"; return; }
+      if (!until) { timerBadge.textContent = "02:00"; return; }
       const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-      if (left > 0) {
-        timerBadge.textContent = `AVANS: ${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
-      } else {
-        timerBadge.textContent = "AV AKTİF";
-      }
+      timerBadge.textContent = left > 0
+        ? `AVANS ${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`
+        : "AKTİF";
     }, 500);
   </script>
 </body>
