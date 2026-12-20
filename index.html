@@ -13,8 +13,8 @@
   <style>
     :root {
       --bg: #090508;
-      --card: rgba(18, 9, 14, 0.95);
-      --input: rgba(11, 6, 9, 0.97);
+      --card: rgba(18, 9, 14, 0.96);
+      --input: rgba(11, 6, 9, 0.98);
       --border: rgba(244, 63, 94, 0.30);
       --text: #fff5f7;
       --muted: #b89aa3;
@@ -127,7 +127,6 @@
       cursor: pointer; box-shadow: 0 14px 36px rgba(225, 29, 72, 0.55);
       transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
-    .welcome-btn:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 18px 42px rgba(255, 30, 66, 0.72); }
 
     .map-veil {
       position: fixed; inset: 0; z-index: 2; pointer-events: none;
@@ -197,10 +196,12 @@
     .action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .screen {
-      position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px;
-      background: rgba(9, 4, 7, 0.22); overflow: auto;
+      position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; padding: 16px;
+      background: rgba(9, 4, 7, 0.86); backdrop-filter: blur(8px); overflow: auto;
     }
-    .screen.hidden { display: none; }
+    .screen.hidden { display: none !important; }
+    body.in-game .screen { display: none !important; }
+
     .card {
       width: 100%; max-width: 470px; background: var(--card); backdrop-filter: blur(14px);
       border: 1px solid var(--border); border-radius: 22px; padding: 26px 24px 22px;
@@ -291,8 +292,6 @@
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
       background: var(--input); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-top: 10px;
     }
-
-    body.in-game .admin-fab, body.in-game .admin-drawer { display: none !important; }
 
     .banner {
       position: fixed; left: 50%; top: 96px; transform: translateX(-50%); z-index: 40;
@@ -392,7 +391,7 @@
     <div class="screen hidden" id="authScreen">
       <div class="card">
         <h1>MAN<span>HUNT</span></h1>
-        <div class="sub">Bayrampasa - Pembe Sinir Alani</div>
+        <div class="sub">Bayrampasa - Mavi Sinir Alani</div>
 
         <label>ERISIM ANAHTARI (KEY)</label>
         <div class="field">
@@ -534,7 +533,7 @@
 
           <div class="summary-box" id="lobbyRulesBox">
             <div class="summary-title">SAHA KURALLARI</div>
-            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Pembe Alan)</strong></div>
+            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Mavi Alan)</strong></div>
             <div class="summary-row"><span>Hedef Bolge</span><strong>15 dk Zorunlu</strong></div>
             <div class="summary-row"><span>Kapasite</span><strong id="sumCap">10 Oyuncu</strong></div>
             <div class="summary-row"><span>Rol Dagilimi</span><strong id="sumRoles">4 Manhunt / 6 Sivil</strong></div>
@@ -584,7 +583,7 @@
           </div>
           <div class="summary-box">
             <div class="summary-title">TUR OZETI</div>
-            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Pembe Alan)</strong></div>
+            <div class="summary-row"><span>Bolge</span><strong>Bayrampasa (Mavi Alan)</strong></div>
             <div class="summary-row"><span>Hedef Bolge</span><strong>15 dk icinde varis</strong></div>
             <div class="summary-row"><span>Avans</span><strong id="roomHeadText">02:00</strong></div>
             <div class="summary-row"><span>Ebeleme</span><strong id="roomTagText">18 m</strong></div>
@@ -604,15 +603,20 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, set, get, update, remove, onValue, onDisconnect, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    /* 60 FPS PARLAYAN ARKA PLAN ANIMASYONU */
     const welcomeScreen = document.getElementById("welcomeScreen");
+    const authScreen = document.getElementById("authScreen");
+    const lobbyScreen = document.getElementById("lobbyScreen");
+    const roomLobbyScreen = document.getElementById("roomLobbyScreen");
+    const banner = document.getElementById("banner");
+    const edgeWarn = document.getElementById("edgeWarn");
+
     const welcomeCanvas = document.getElementById("welcomeCanvas");
     const wCtx = welcomeCanvas.getContext("2d");
     let welcomeActive = true;
     const particles = Array.from({ length: 58 }, () => ({
       x: Math.random(), y: Math.random(),
       vx: (Math.random() - 0.5) * 0.0008, vy: (Math.random() - 0.5) * 0.0008,
-      r: 1.6 + Math.random() * 3.1, hue: Math.random() > 0.25 ? "255,30,66" : "244,114,182"
+      r: 1.6 + Math.random() * 3.1, hue: Math.random() > 0.25 ? "255,30,66" : "56,189,248"
     }));
     function resizeWelcome() {
       welcomeCanvas.width = window.innerWidth * devicePixelRatio;
@@ -625,19 +629,12 @@
       if (!welcomeActive) return;
       const w = window.innerWidth, h = window.innerHeight;
       wCtx.clearRect(0, 0, w, h);
-
-      // Yumusak neon dalga halkalari
       for (let i = 0; i < 3; i++) {
         const phase = ((ts * 0.00025 + i * 0.33) % 1);
         const rad = Math.max(w, h) * (0.14 + phase * 0.55);
-        wCtx.beginPath();
-        wCtx.arc(w * 0.5, h * 0.48, rad, 0, Math.PI * 2);
-        wCtx.strokeStyle = `rgba(255,30,66,${(1 - phase) * 0.16})`;
-        wCtx.lineWidth = 2;
-        wCtx.stroke();
+        wCtx.beginPath(); wCtx.arc(w * 0.5, h * 0.48, rad, 0, Math.PI * 2);
+        wCtx.strokeStyle = `rgba(255,30,66,${(1 - phase) * 0.16})`; wCtx.lineWidth = 2; wCtx.stroke();
       }
-
-      // Baglanti cizgileri + parcaciklar
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         p.x += p.vx; p.y += p.vy;
@@ -646,14 +643,10 @@
         const px = p.x * w, py = p.y * h;
         for (let j = i + 1; j < particles.length; j++) {
           const q = particles[j];
-          const dx = q.x * w - px, dy = q.y * h - py;
-          const dist = Math.hypot(dx, dy);
+          const dist = Math.hypot(q.x * w - px, q.y * h - py);
           if (dist < 115) {
-            wCtx.beginPath();
-            wCtx.moveTo(px, py); wCtx.lineTo(q.x * w, q.y * h);
-            wCtx.strokeStyle = `rgba(255,30,66,${(1 - dist / 115) * 0.14})`;
-            wCtx.lineWidth = 1;
-            wCtx.stroke();
+            wCtx.beginPath(); wCtx.moveTo(px, py); wCtx.lineTo(q.x * w, q.y * h);
+            wCtx.strokeStyle = `rgba(255,30,66,${(1 - dist / 115) * 0.14})`; wCtx.lineWidth = 1; wCtx.stroke();
           }
         }
         wCtx.beginPath(); wCtx.arc(px, py, p.r, 0, Math.PI * 2);
@@ -663,10 +656,18 @@
     }
     requestAnimationFrame(drawWelcome);
 
+    function showOnlyScreen(targetScreen) {
+      authScreen.classList.add("hidden");
+      lobbyScreen.classList.add("hidden");
+      roomLobbyScreen.classList.add("hidden");
+      if (targetScreen) targetScreen.classList.remove("hidden");
+    }
+
     function openAuthScreen() {
       welcomeActive = false;
       welcomeScreen.classList.add("hidden");
-      document.getElementById("authScreen").classList.remove("hidden");
+      document.body.classList.remove("in-game");
+      showOnlyScreen(authScreen);
       requestGps();
     }
     window.__mhOpenAuth = openAuthScreen;
@@ -686,19 +687,17 @@
     const DEFAULT_ZONE_RADIUS_M = 180;
     const FINAL_ZONE_RADIUS_M = 140;
     const FINAL_ZONE_DURATION_MS = 15 * 60 * 1000;
-    const FALLBACK_COORDS = [41.0598, 28.9022];
+    const FALLBACK_COORDS = [41.0592, 28.9020];
 
     const PLAY_ZONE_POLYGON = [
-      [41.0582, 28.8942],
-      [41.0604, 28.8958],
-      [41.0622, 28.8998],
-      [41.0630, 28.9035],
-      [41.0616, 28.9078],
-      [41.0590, 28.9126],
-      [41.0566, 28.9102],
-      [41.0546, 28.9052],
-      [41.0542, 28.9016],
-      [41.0562, 28.8982]
+      [41.0604, 28.8962],
+      [41.0616, 28.8998],
+      [41.0622, 28.9036],
+      [41.0604, 28.9078],
+      [41.0586, 28.9082],
+      [41.0574, 28.9044],
+      [41.0576, 28.9006],
+      [41.0589, 28.8976]
     ];
 
     function isInsidePlayZone(lat, lng) {
@@ -739,11 +738,9 @@
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = "sine"; osc.frequency.value = freq;
-        gain.gain.value = 0.06;
+        osc.type = "sine"; osc.frequency.value = freq; gain.gain.value = 0.06;
         osc.connect(gain); gain.connect(audioCtx.destination);
-        osc.start();
-        setTimeout(() => osc.stop(), ms);
+        osc.start(); setTimeout(() => osc.stop(), ms);
       } catch {}
       try { if (navigator.vibrate) navigator.vibrate(vib); } catch {}
     }
@@ -763,7 +760,7 @@
     osmLayer.addTo(map);
 
     L.polygon(PLAY_ZONE_POLYGON, {
-      color: "#f472b6", weight: 3.5, fillColor: "#f472b6", fillOpacity: 0.10, interactive: false
+      color: "#38bdf8", weight: 3.5, fillColor: "#38bdf8", fillOpacity: 0.10, interactive: false
     }).addTo(map);
 
     const toggle3DBtn = document.getElementById("toggle3DBtn");
@@ -778,8 +775,7 @@
     });
 
     document.getElementById("centerMeBtn").addEventListener("click", () => {
-      const coords = getActiveCoords();
-      map.setView(coords, 17);
+      map.setView(getActiveCoords(), 17);
       showBanner("Konumun merkezlendi");
     });
 
@@ -820,8 +816,6 @@
 
     const keyInput = document.getElementById("keyInput"), nickInput = document.getElementById("nickInput"), passInput = document.getElementById("passInput");
     const modeToggle = document.getElementById("modeToggle"), submitBtn = document.getElementById("submitBtn"), errText = document.getElementById("errText");
-    const authScreen = document.getElementById("authScreen"), lobbyScreen = document.getElementById("lobbyScreen"), roomLobbyScreen = document.getElementById("roomLobbyScreen");
-    const banner = document.getElementById("banner"), edgeWarn = document.getElementById("edgeWarn");
 
     const saved = JSON.parse(localStorage.getItem("mh_session") || "{}");
     if (saved.key) keyInput.value = saved.key;
@@ -937,7 +931,10 @@
       const { latitude: lat, longitude: lng, accuracy } = pos.coords;
       const acc = Number.isFinite(accuracy) ? accuracy : 999;
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return;
-      if (acc > 150 && myLatLng) return;
+      if (acc > 250) {
+        setGpsState("err", `GPS zayif (+-${Math.round(acc)}m)`);
+        return;
+      }
 
       const prev = myLatLng;
       myLatLng = [lat, lng];
@@ -964,7 +961,7 @@
             if (outsideTicks >= 3) {
               outsideTicks = 0;
               await update(ref(db, `rooms/${currentRoom}/players/${currentUserKey}`), { tagged: true, outOfBounds: true, elimReason: "Sinir disi" });
-              showBanner("Pembe sinir disina ciktigin icin elendin");
+              showBanner("Mavi sinir disina ciktigin icin elendin");
             }
           } else {
             outsideTicks = 0;
@@ -994,7 +991,6 @@
     document.getElementById("retryGpsBtn").addEventListener("click", requestGps);
     document.getElementById("lobbyRetryGpsBtn").addEventListener("click", requestGps);
 
-    /* ODA İÇİ HAZIRIM DURUMU */
     document.getElementById("toggleReadyBtn").addEventListener("click", async () => {
       if (!currentRoom || !currentUserKey) return;
       const nextReady = !Boolean(roomState.players?.[currentUserKey]?.ready);
@@ -1166,13 +1162,14 @@
       localStorage.removeItem("mh_active_room");
       localStorage.removeItem("mh_active_pin");
       currentUserKey = null; currentNick = "";
-      lobbyScreen.classList.add("hidden"); authScreen.classList.remove("hidden");
+      document.body.classList.remove("in-game");
+      showOnlyScreen(authScreen);
     });
 
     function openLobbyMenu() {
       document.body.classList.remove("in-game");
       edgeWarn.classList.remove("danger");
-      authScreen.classList.add("hidden"); roomLobbyScreen.classList.add("hidden"); lobbyScreen.classList.remove("hidden");
+      showOnlyScreen(lobbyScreen);
       document.getElementById("lobbyUserSub").textContent = `Oyuncu: ${currentNick}`;
       renderRecentCodes();
       renderProfileStats();
@@ -1205,7 +1202,7 @@
         name: roomName, code, pin, hostId: currentUserKey, host: currentNick,
         maxPlayers, headStartSec, roundMin, zoneRadiusM, tagRadiusM,
         status: "lobby", headStartUntil: 0, spinId: 0, spinStartAt: 0, winner: null, roundId: "",
-        finalZone: { lat: 41.0598, lng: 28.9022, radiusM: FINAL_ZONE_RADIUS_M, deadline: 0 },
+        finalZone: { lat: 41.0592, lng: 28.9020, radiusM: FINAL_ZONE_RADIUS_M, deadline: 0 },
         createdAt: Date.now()
       });
       await enterRoomLobby(code, pin);
@@ -1241,7 +1238,8 @@
       localStorage.setItem("mh_active_pin", pinInput);
       pushRecentCode(code);
       onDisconnect(ref(db, `rooms/${code}/players/${currentUserKey}/online`)).set(false);
-      clearMapLayers(); lobbyScreen.classList.add("hidden"); watchRoom(code);
+      clearMapLayers();
+      watchRoom(code);
       return true;
     }
 
@@ -1281,7 +1279,7 @@
       patch["meta/roundId"] = `${currentRoom}_${now}`;
       patch["meta/headStartUntil"] = spinEndAt + headSec * 1000;
       patch["meta/winner"] = null;
-      patch["meta/finalZone"] = { lat: 41.0598, lng: 28.9022, radiusM: FINAL_ZONE_RADIUS_M, deadline: spinEndAt + FINAL_ZONE_DURATION_MS };
+      patch["meta/finalZone"] = { lat: 41.0592, lng: 28.9020, radiusM: FINAL_ZONE_RADIUS_M, deadline: spinEndAt + FINAL_ZONE_DURATION_MS };
       await update(ref(db, `rooms/${currentRoom}`), patch);
       requestGps();
       clearTimeout(spinTimer);
@@ -1388,31 +1386,17 @@
       const size = 240;
       canvas.width = size * dpr; canvas.height = size * dpr;
       const ctx = canvas.getContext("2d");
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, size, size);
-
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, size, size);
       const cx = size / 2, cy = size / 2, r = 92;
-      ctx.beginPath(); ctx.ellipse(cx, cy + 16, r, r * 0.88, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "#3a0715"; ctx.fill();
-
-      ctx.save();
-      ctx.translate(cx, cy); ctx.scale(1, 0.88); ctx.rotate(angle);
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, 0, Math.PI * 0.8); ctx.closePath();
-      ctx.fillStyle = "#ff1e42"; ctx.fill();
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, Math.PI * 0.8, Math.PI * 2); ctx.closePath();
-      ctx.fillStyle = "#22c55e"; ctx.fill();
-      ctx.lineWidth = 6; ctx.strokeStyle = "#fff5f7";
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-
-      ctx.beginPath(); ctx.arc(cx, cy, 42, 0, Math.PI * 2);
-      ctx.fillStyle = "#090508"; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx, cy + 16, r, r * 0.88, 0, 0, Math.PI * 2); ctx.fillStyle = "#3a0715"; ctx.fill();
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(1, 0.88); ctx.rotate(angle);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, 0, Math.PI * 0.8); ctx.closePath(); ctx.fillStyle = "#ff1e42"; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, Math.PI * 0.8, Math.PI * 2); ctx.closePath(); ctx.fillStyle = "#22c55e"; ctx.fill();
+      ctx.lineWidth = 6; ctx.strokeStyle = "#fff5f7"; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.arc(cx, cy, 42, 0, Math.PI * 2); ctx.fillStyle = "#090508"; ctx.fill();
       ctx.lineWidth = 3; ctx.strokeStyle = "#ff1e42"; ctx.stroke();
-      ctx.fillStyle = "#fff5f7"; ctx.font = "800 13px Outfit, sans-serif"; ctx.textAlign = "center";
-      ctx.fillText(roleText, cx, cy + 5);
-
-      ctx.beginPath(); ctx.moveTo(cx - 10, 6); ctx.lineTo(cx + 10, 6); ctx.lineTo(cx, 26); ctx.closePath();
-      ctx.fillStyle = "#fff5f7"; ctx.fill();
+      ctx.fillStyle = "#fff5f7"; ctx.font = "800 13px Outfit, sans-serif"; ctx.textAlign = "center"; ctx.fillText(roleText, cx, cy + 5);
+      ctx.beginPath(); ctx.moveTo(cx - 10, 6); ctx.lineTo(cx + 10, 6); ctx.lineTo(cx, 26); ctx.closePath(); ctx.fillStyle = "#fff5f7"; ctx.fill();
     }
 
     function playWheel(spinId, spinStartAt, myRole) {
@@ -1421,9 +1405,7 @@
       const modal = document.getElementById("wheelModal");
       const badge = document.getElementById("myRoleBadge");
       modal.style.display = "flex";
-      badge.textContent = "Rolun belirleniyor...";
-      badge.className = "chip";
-
+      badge.textContent = "Rolun belirleniyor..."; badge.className = "chip";
       const duration = 3200;
       const targetAngle = (Math.PI * 10) + (myRole === "manhunt" ? Math.PI * 1.1 : Math.PI * 0.1);
       if (wheelRAF) cancelAnimationFrame(wheelRAF);
@@ -1464,7 +1446,6 @@
     function renderMapLayers(players, myRole) {
       if (isZooming) { pendingRenderAfterZoom = true; return; }
       const zoneR = roomState.meta?.zoneRadiusM || DEFAULT_ZONE_RADIUS_M;
-
       Object.keys(markers).forEach((id) => {
         const p = players[id];
         if (!p || getVisibilityMode(id, p, myRole) !== "exact" || p.tagged || typeof p.lat !== "number") { map.removeLayer(markers[id]); delete markers[id]; }
@@ -1486,10 +1467,7 @@
         if (p.tagged || typeof p.lat !== "number" || typeof p.lng !== "number") return;
         const mode = getVisibilityMode(id, p, myRole);
         const color = p.role === "manhunt" ? "#ff1e42" : "#22c55e";
-        if (mode === "zone") {
-          syncZoneCircle(id, p.lat, p.lng, zoneR);
-          return;
-        }
+        if (mode === "zone") { syncZoneCircle(id, p.lat, p.lng, zoneR); return; }
         if (mode !== "exact") return;
         const sig = `${p.nick || id}_${p.role}_${id === currentUserKey}`;
         if (!markers[id]) {
@@ -1598,13 +1576,11 @@
         feedbackPulse(920, 200, [100, 60, 100]);
         showBanner("Avans bitti! Av basladi");
       }
-
       if (!finalZoneWarned && remainingFz > 0 && remainingFz <= 30000) {
         finalZoneWarned = true;
         feedbackPulse(1040, 240, [140]);
         showBanner("Hedef bolge icin son 30 saniye!");
       }
-
       if (fz?.deadline && now >= fz.deadline && !myTagged && myLatLng) {
         const d = distMeters(myLatLng, [fz.lat, fz.lng]);
         if (d !== null && d > (fz.radiusM || FINAL_ZONE_RADIUS_M)) {
@@ -1631,8 +1607,7 @@
 
         const qm = roomState.meta?.quickMsg;
         if (qm && qm.id && qm.id !== lastQuickMsgId) {
-          lastQuickMsgId = qm.id;
-          showBanner(`${qm.sender}: ${qm.text}`);
+          lastQuickMsgId = qm.id; showBanner(`${qm.sender}: ${qm.text}`);
         }
         const rp = roomState.meta?.radarPingId;
         if (rp && rp !== lastRadarPingId) {
@@ -1641,8 +1616,10 @@
         }
 
         if (status === "lobby") {
-          document.body.classList.remove("in-game"); document.getElementById("endModal").style.display = "none"; document.getElementById("wheelModal").style.display = "none";
-          roomLobbyScreen.classList.remove("hidden");
+          document.body.classList.remove("in-game");
+          document.getElementById("endModal").style.display = "none";
+          document.getElementById("wheelModal").style.display = "none";
+          showOnlyScreen(roomLobbyScreen);
           const roomName = roomState.meta?.name || code;
           const headSec = roomState.meta?.headStartSec ?? 120;
           const entries = Object.entries(players);
@@ -1668,7 +1645,8 @@
           return;
         }
 
-        roomLobbyScreen.classList.add("hidden"); document.body.classList.add("in-game");
+        showOnlyScreen(null);
+        document.body.classList.add("in-game");
         setTimeout(() => map.invalidateSize(), 60);
 
         if (status === "spinning") playWheel(roomState.meta?.spinId, roomState.meta?.spinStartAt, myRole);
