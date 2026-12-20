@@ -1107,7 +1107,11 @@ function requestGps() {
 
 
     async function applyPos(pos) {
-      const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+     const coords = pos && pos.coords ? pos.coords : pos;
+const lat = Number(coords?.latitude);
+const lng = Number(coords?.longitude);
+const accuracy = coords?.accuracy;
+
       const acc = Number.isFinite(accuracy) ? accuracy : 999;
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return;
       if (acc > 250) {
@@ -1953,6 +1957,149 @@ function requestGps() {
   }
 
   startGuaranteedGps();
+})();
+
+    // CANLI GPS + ODA TEMİZLİK YAMA (Arayüze dokunmaz)
+(() => {
+  if (typeof db === "undefined" || typeof ref !== "function" || typeof update !== "function" || typeof remove !== "function" || typeof get !== "function") return;
+
+  let roomCleanupAttachedFor = null;
+  let lastGoodCoords = null;
+
+  async function pruneOfflineAndDeleteIfEmpty(code) {
+    if (!code) return;
+    try {
+      const snap = await get(ref(db, `rooms/${code}/players`));
+      const players = snap.exists() ? (snap.val() || {}) : {};
+      const now = Date.now();
+      const activeIds = Object.keys(players).filter((id) => {
+        const p = players[id];
+        return p && p.online !== false && (!p.updatedAt || now - p.updatedAt < 180000);
+      });
+      if (activeIds.length === 0) {
+        await remove(ref(db, `rooms/${code}`));
+      }
+    } catch (_) {}
+  }
+
+  function armRoomDisconnectCleanup(code, uid) {
+    if (!code || !uid || typeof onDisconnect !== "function") return;
+    const key = `${code}:${uid}`;
+    if (roomCleanupAttachedFor === key) return;
+    roomCleanupAttachedFor = key;
+
+    const myPlayerRef = ref(db, `rooms/${code}/players/${uid}`);
+    const disconnectRef = onDisconnect(myPlayerRef);
+    disconnectRef.remove().catch(() => {
+      disconnectRef.update({ online: false, updatedAt: Date.now() }).catch(() => {});
+    });
+  }
+
+  // Oda değiştiğinde disconnect temizliğini bağla ve eski odaları kontrol et
+  setInterval(() => {
+    const code = (typeof currentRoom !== "undefined") ? currentRoom : null;
+    const uid = (typeof currentUserKey !== "undefined") ? currentUserKey : null;
+    if (code && uid) {
+      armRoomDisconnectCleanup(code, uid);
+    }
+  }, 1500);
+
+  // Sayfa kapanırken / sekmeyi terk ederken kendi kaydını sil ve oda boşsa kaldır
+  window.addEventListener("pagehide", () => {
+    const code = (typeof currentRoom !== "undefined") ? currentRoom : null;
+    const uid = (typeof currentUserKey !== "undefined") ? currentUserKey : null;
+    if (!code || !uid) return;
+    remove(ref(db, `rooms/${code}/players/${uid}`)).catch(() => {});
+    pruneOfflineAndDeleteIfEmpty(code);
+  });
+
+  // GPS okumasında sapma/donma filtresi ve net Firebase yazımı
+  let fixWatchId = null;
+  let lastPushMs = 0;
+
+  function syncOwnGps(pos) {
+    if (!pos || !pos.coords) return;
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+    const acc = Number(pos.coords.accuracy) || 999;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    // Ağ/baz istasyonu kaynaklı çok kaba sapmaları (ör. > 250m) haritayı bozmaması için atla
+    if (acc > 250 && lastGoodCoords) return;
+
+    const now = Date.now();
+    const prev = lastGoodCoords;
+    lastGoodCoords = [lat, lng];
+
+    if (typeof myLatLng !== "undefined") myLatLng = [lat, lng];
+    if (typeof bestAccuracy !== "undefined") bestAccuracy = Math.min(bestAccuracy || acc, acc);
+
+    const uid = (typeof currentUserKey !== "undefined") ? currentUserKey : null;
+    const code = (typeof currentRoom !== "undefined") ? currentRoom : null;
+    const nick = (typeof currentNick !== "undefined" && currentNick) || "Oyuncu";
+
+    if (typeof roomState !== "undefined" && roomState && uid) {
+      roomState.players = roomState.players || {};
+      const oldP = roomState.players[uid] || {};
+      const patch = {
+        ...oldP,
+        nick,
+        lat,
+        lng,
+        accuracy: Math.round(acc),
+        online: true,
+        updatedAt: now
+      };
+      if (prev && typeof map !== "undefined" && map.distance(prev, [lat, lng]) > 4) {
+        patch.ghostLat = prev[0];
+        patch.ghostLng = prev[1];
+      }
+      roomState.players[uid] = patch;
+      if (typeof isZooming !== "undefined") isZooming = false;
+      if (typeof renderMapLayers === "function") {
+        renderMapLayers(roomState.players, patch.role);
+      }
+      if (typeof renderHudAndList === "function") {
+        renderHudAndList();
+      }
+    }
+
+    if (code && uid && now - lastPushMs >= 1200) {
+      lastPushMs = now;
+      const dbPatch = {
+        nick,
+        lat,
+        lng,
+        accuracy: Math.round(acc),
+        online: true,
+        updatedAt: now
+      };
+      if (prev && typeof map !== "undefined" && map.distance(prev, [lat, lng]) > 4) {
+        dbPatch.ghostLat = prev[0];
+        dbPatch.ghostLng = prev[1];
+      }
+      update(ref(db, `rooms/${code}/players/${uid}`), dbPatch).catch(() => {});
+    }
+  }
+
+  function restartCleanGps() {
+    if (!navigator.geolocation) return;
+    if (fixWatchId !== null) navigator.geolocation.clearWatch(fixWatchId);
+    fixWatchId = navigator.geolocation.watchPosition(
+      syncOwnGps,
+      (err) => {
+        if (typeof showBanner === "function") {
+          showBanner(err.code === 1 ? "Konum izni kapalı" : "GPS sinyali zayıf");
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+    );
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") restartCleanGps();
+  });
+
+  restartCleanGps();
 })();
 
   </script>
